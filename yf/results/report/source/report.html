@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>LeWM 视觉导航阶段报告</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --ink: #1d1d1f; --muted: #5f6368; --line: #d9dce1; --accent: #2f5d9e; --soft: #f3f6fb; --ok: #2e7d32; --warn: #b26a00; --no: #b3261e; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: #fff; font-size: 10.5pt; line-height: 1.6; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 4px; letter-spacing: .5px; }
+  h2 { font-size: 14pt; color: var(--accent); border-bottom: 1.5px solid var(--accent); padding-bottom: 3px; margin: 22px 0 10px; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; break-after: avoid; }
+  p { margin: 5px 0 8px; text-align: justify; }
+  ul, ol { margin: 4px 0 8px; padding-left: 22px; }
+  li { margin: 2px 0; }
+  .meta { color: var(--muted); font-size: 9.5pt; margin-bottom: 14px; }
+  .abstract { background: var(--soft); border-left: 4px solid var(--accent); padding: 10px 14px; margin: 12px 0 6px; }
+  .abstract b { color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 10px; font-size: 9pt; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 4px 6px; text-align: center; vertical-align: middle; }
+  th { background: #eef1f6; font-weight: 600; }
+  td.l, th.l { text-align: left; }
+  tr.hl td { background: #fff7e0; }
+  .ok { color: var(--ok); font-weight: 600; } .warn { color: var(--warn); font-weight: 600; } .no { color: var(--no); font-weight: 600; }
+  figure { margin: 10px 0 12px; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; }
+  figcaption { font-size: 9pt; color: var(--muted); margin-top: 3px; text-align: left; }
+  figcaption b { color: var(--ink); }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: 8.8pt; background: #f2f2f4; padding: 0 3px; border-radius: 3px; }
+  .flow { display: flex; align-items: stretch; gap: 6px; margin: 10px 0; font-size: 8.8pt; break-inside: avoid; }
+  .flow .box { flex: 1; border: 1px solid var(--accent); border-radius: 6px; padding: 6px 7px; background: var(--soft); }
+  .flow .box b { display: block; color: var(--accent); margin-bottom: 2px; }
+  .flow .arr { align-self: center; color: var(--accent); font-size: 14pt; }
+  .note { font-size: 9pt; color: var(--muted); text-align: left; }
+  .two { display: flex; gap: 12px; } .two > * { flex: 1; }
+  .pb { break-before: page; }
+  .eq { text-align: center; margin: 6px 0; font-family: "Times New Roman", serif; font-size: 11pt; }
+</style>
+</head>
+<body>
+
+<h1>将 LeWorldModel 迁移到视觉导航：阶段报告（①–⑤）</h1>
+<div class="meta">Yuxuan Feng（yf2685） · 指导老师：Li Guo · NYU Capstone · 2026 年 10 月 30 日<br>
+代码：<code>github.com/yf2685-beep/le-wm</code>（<code>nav</code> 分支） · 数据：InternData-N1 / NavDP（Matterport3D 场景） · 算力：NYU Torch HPC（L40S）</div>
+
+<div class="abstract">
+<b>摘要。</b>我们把 LeWorldModel（LeWM）迁移到 NavDP 导航数据上：用历史帧的 latent 加上动作，预测未来帧的 latent，并比较了不同动作表示的影响。主要结论有四条：
+<ol style="margin:4px 0 0">
+<li><b>数据与训练流程已经打通。</b>3398 条轨迹转换成了 LeWM 可直接读取的 HDF5，按场景划分训练、验证和测试集；单元测试和可视化都确认了图像与动作在时间上对齐。</li>
+<li><b>按原版 LeWM 的目标训练时，4 种动作表示（xy / xyt / xysc / 离散）没有可区分的差别。</b>原因是模型几乎不使用动作：把动作打乱，误差只上升 4%–8%。NavDP 的轨迹很平滑，用前 3 步的动作就能预测出下一步转角变化的 97.5%（fs4 下 R²=0.975），历史帧已经包含了动作的大部分信息。</li>
+<li><b>加入反向动力学辅助损失（B1）之后，模型开始真正依赖动作。</b>动作打乱后的误差增加从约 6% 升到 67%–101%，动作辨别准确率从 11% 升到 28%–32%，同时没有引起 latent 坍塌。</li>
+<li><b>在 B1 的基础上，动作表示之间第一次出现了显著差异：xysc ≳ xyt &gt; xy ≫ disc。</b>加入朝向（heading）明显有用，用 sin/cos 编码角度略优于直接用角度，离散动作丢失了大部分信息。</li>
+</ol>
+</div>
+
+<h2>1. 任务要求与完成情况</h2>
+<p>导师给出的研究建议要点如下。这些要点构成了本阶段工作的范围。</p>
+<table>
+<tr><th class="l" style="width:58%">要求</th><th style="width:12%">状态</th><th class="l">对应工作</th></tr>
+<tr><td class="l">用 NavDP 数据，把 LeWM 迁移到视觉导航</td><td class="ok">完成</td><td class="l">InternData-N1 中的 NavDP 轨迹（MP3D 部分，68 个场景）</td></tr>
+<tr><td class="l">检查 NavDP 的数据格式和动作定义</td><td class="ok">完成</td><td class="l">§2.1：<code>action</code> 字段实际是相机位姿，且没有时间戳</td></tr>
+<tr><td class="l">对齐图像与动作的时间，并转换数据格式</td><td class="ok">完成</td><td class="l">§2.1：HDF5、单元测试、可视化检查</td></tr>
+<tr><td class="l">输入历史帧 embedding 和动作，预测未来帧的 latent</td><td class="ok">完成</td><td class="l">§2.2：历史 3 帧（诊断组用 1 帧）</td></tr>
+<tr><td class="l">比较动作表示：waypoint (x, y)、加 heading、离散动作</td><td class="ok">完成</td><td class="l">§2.3：xy / xyt / xysc / disc</td></tr>
+<tr><td class="l">Loss 1：未来预测损失，用 MSE 或 L1</td><td class="ok">完成</td><td class="l">MSE 是主实验；L1 在 xyt 上做了对照（§3.3）</td></tr>
+<tr><td class="l">Loss 2：保留 SIGReg</td><td class="ok">完成</td><td class="l">λ = 0.09，与原版一致</td></tr>
+<tr><td class="l">额外实验：把预测 latent 和目标 latent 建模成高斯分布，再匹配两者</td><td class="warn">未做</td><td class="l">已定义 μ/Σ 的估计方法和 W2/KL 损失，尚未实现（§5）</td></tr>
+<tr><td class="l">在验证集上评估单步、多步误差，以及是否坍塌</td><td class="ok">完成</td><td class="l">§2.4：rollout k = 1…8、effective rank、每维标准差、probe</td></tr>
+<tr><td class="l">判断哪种动作表示更合适</td><td class="ok">完成</td><td class="l">§3.2 与 §3.5</td></tr>
+<tr><td class="l">后续方向：MPC 导航控制、semantic supervision</td><td class="warn">后续</td><td class="l">§5</td></tr>
+</table>
+<p class="note">本报告的所有数字都来自验证集（7 个训练时没见过的场景）。测试集留到实验设置最终确定之后，只评估一次。</p>
+
+<h2>2. 方法与实现</h2>
+
+<h3>2.1 数据：从 NavDP 到 LeWM 的 HDF5</h3>
+<p><b>原始格式。</b>每条轨迹包含两部分：一个 parquet 文件（一行对应一帧），以及一组 480×270 的 RGB 图像。parquet 里的 <code>action</code> 列实际上是<b>相机到世界坐标系的 4×4 位姿</b>（Z 轴朝上，单位米），并不是控制量。另有一列 <code>observation.camera_extrinsic</code> 给出相机相对机器人底座的外参。数据中<b>没有时间戳</b>，相邻两帧平均相距约 3.7 cm，说明它是按距离采样的。</p>
+<p><b>时间对齐。</b>按帧序号对齐：parquet 的第 i 行对应第 i 张图，图片按文件名中的数字排序。如果某条轨迹的行数和图片数不一致，就跳过整条轨迹；实际上一条都没有被跳过。第 t 帧的动作定义为<b>从第 t 帧到第 t+s 帧的位移</b>，因此“当前图像 + 动作”正好对应 s 帧之后的图像。</p>
+<p><b>从位姿得到动作。</b>坐标约定与 NavDP 官方代码（InternNav）一致：</p>
+<ul>
+<li>先求底座朝向：R<sub>base</sub> = R<sub>cam</sub>·R<sub>ext</sub><sup>−1</sup>，去掉相机的俯仰角。</li>
+<li>再把第 t+s 帧的位置变换到第 t 帧的局部坐标系，得到 [dx 前进, dy 向左, dθ 左转为正]。dθ 会被包裹到 ±π 范围内。</li>
+<li>8 个单元测试全部通过，覆盖直线、左转、角度跨越 ±π、相机带俯仰、以及把动作累加后还原原轨迹等情况。图 1 中，把动作逐步累加还原出的轨迹与世界坐标下的位姿完全重合。</li>
+</ul>
+<figure><img src="fig/fig_data_example.png">
+<figcaption><b>图 1　对齐检查（val，fs8）。</b>连续 5 个观测，每个观测上方标出它到下一个观测的动作 (dx, dy, dθ)。这段轨迹在右转（dθ &lt; 0），画面中的物体相应地向左移动。右图是在第 t 帧局部坐标系下的俯视图：蓝线是把动作逐步累加还原的轨迹，红线是世界坐标下的位姿，两者完全重合。</figcaption></figure>
+
+<p><b>HDF5 格式。</b>每个划分各一个文件，一行对应一帧原始画面。字段格式与 LeWM 的数据加载器 <code>stable_worldmodel.HDF5Dataset</code> 一致：</p>
+<table>
+<tr><th>字段</th><th>形状</th><th class="l">内容</th></tr>
+<tr><td><code>pixels</code></td><td>(N, 224, 224, 3) uint8</td><td class="l">RGB 图像。长边缩放到 224，短边补零（与 NavDP 的预处理相同），每帧单独做 lzf 压缩</td></tr>
+<tr><td><code>act_f</code> / <code>act_s4</code> / <code>act_s8</code></td><td>(N, 3)</td><td class="l">到第 t+1 / t+4 / t+8 帧的局部位移 [dx, dy, dθ]；轨迹末尾没有后续帧的位置填 NaN</td></tr>
+<tr><td><code>pose</code></td><td>(N, 3)</td><td class="l">世界坐标下的 [x, y, yaw]，只用于调试和后续的跨轨迹采样</td></tr>
+<tr><td><code>scene_idx</code>, <code>traj_idx</code></td><td>(N,)</td><td class="l">该帧来自哪个场景、哪条轨迹</td></tr>
+<tr><td><code>ep_len</code>, <code>ep_offset</code></td><td>(轨迹数,)</td><td class="l">每条轨迹的长度和起始行，保证采样的片段不会跨越两条轨迹</td></tr>
+</table>
+<table>
+<tr><th>划分</th><th>场景</th><th>轨迹</th><th>帧数</th></tr>
+<tr><td>train</td><td>54</td><td>2,585</td><td>589,310</td></tr>
+<tr><td>val</td><td>7</td><td>426</td><td>84,192</td></tr>
+<tr><td>test</td><td>7</td><td>387</td><td>76,885</td></tr>
+</table>
+<p>训练集、验证集和测试集<b>按场景</b>划分（8:1:1，随机种子 0），因此评估衡量的是模型在没见过的房子里的泛化能力。三个文件一共 55 GB。</p>
+<p>这样设计 HDF5 有三点好处：</p>
+<ul>
+<li>LeWM 的训练代码不需要修改，核心结构和损失与原版完全一致。</li>
+<li>图像已经预先缩放好，读取时不用再解码 JPEG、做 resize，在 L40S 上训练速度约 4.5 it/s。</li>
+<li>所有动作表示都在<b>读取数据时</b>从同一份 [dx, dy, dθ] 现场计算，换表示不需要重新转换数据，保证了比较的公平性。</li>
+</ul>
+
+<h3>2.2 模型与损失</h3>
+<div class="flow">
+  <div class="box"><b>编码器</b>ViT-tiny，patch 14，输入 224²；取 CLS token，经 BatchNorm 投影得到 z ∈ ℝ<sup>192</sup></div><div class="arr">→</div>
+  <div class="box"><b>动作编码</b>对动作做 z-score 归一化（disc 除外），再经 Embedder 编码</div><div class="arr">→</div>
+  <div class="box"><b>预测器</b>自回归 Transformer；动作通过 AdaLN 注入；输入历史 H 帧（主实验 H=3）</div><div class="arr">→</div>
+  <div class="box"><b>输出</b>预测下一步的 latent ẑ<sub>t+1</sub>；多步预测时把预测结果作为下一步的输入</div>
+</div>
+<div class="eq">L = L<sub>pred</sub>(ẑ<sub>t+1</sub>, z<sub>t+1</sub>) + 0.09 · SIGReg(Z) &nbsp;[ + λ · L<sub>inv</sub> ]</div>
+<ul>
+<li><b>L<sub>pred</sub></b>：主实验用 MSE，对照实验用 L1。<b>SIGReg</b>：1024 个随机投影、17 个节点，与原版一致，用于防止 latent 坍塌。</li>
+<li><b>L<sub>inv</sub>（第 ⑤ 阶段的 B1）</b>：一个两层 MLP，记为 g(z<sub>t</sub>, z<sub>t+1</sub>)，用相邻两帧的 latent 预测这两帧之间的归一化动作。片段中每一对相邻帧都计算这一项：连续动作用 MSE，离散动作用交叉熵。这一项迫使 latent 编码机器人自身的运动。</li>
+<li><b>训练设置</b>（所有实验相同）：10 个 epoch，batch 128，AdamW，学习率 5e-5，bf16 混合精度，片段起点每 4 帧取一个。每组实验在一块 L40S 上约 1 小时。</li>
+</ul>
+
+<h3>2.3 动作表示</h3>
+<p>所有表示都由同一个量得到：从当前观测到下一个观测（相隔 fs 帧）的局部位移 [dx, dy, dθ]。fs=4 时每步约 0.15 m，fs=8 时约 0.30 m。</p>
+<table>
+<tr><th>代号</th><th>维度</th><th class="l">定义</th><th class="l">检验的问题</th></tr>
+<tr><td>xy</td><td>2</td><td class="l">[dx, dy]</td><td class="l">只有位移的 waypoint，没有朝向信息</td></tr>
+<tr><td>xyt</td><td>3</td><td class="l">[dx, dy, dθ]</td><td class="l">waypoint 加上 heading</td></tr>
+<tr><td>xysc</td><td>4</td><td class="l">[dx, dy, sin dθ, cos dθ]</td><td class="l">同样带 heading，但角度表示连续，在 ±π 处不跳变</td></tr>
+<tr><td>disc</td><td>4</td><td class="l">one-hot：{停止, 前进, 左转, 右转}；|dθ| ≥ 1.25°×fs 记为转弯，位移 &lt; 2 cm 记为停止</td><td class="l">离散动作（数据中没有停止的情况，实际只有 3 类）</td></tr>
+</table>
+<figure><img src="fig/fig_action_hist.png">
+<figcaption><b>图 2　训练集上每一步的动作分布。</b>前进距离 dx 几乎是常数（fs4：0.147 ± 0.021 m）；横向位移 dy 很小；转角 dθ 的中位数在 fs4 下为 2.4°，fs8 下为 4.8°。动作的变化范围很窄。</figcaption></figure>
+
+<h3>2.4 评估</h3>
+<ul>
+<li><b>Rollout 误差</b>：在验证集上取 20,000 个片段，自回归预测 k = 1…8 步，计算 MSE、L1 和余弦距离。横轴换算成米，fs4 和 fs8 就能在相同物理距离下比较。</li>
+<li><b>对照基线</b>：<i>copy-last</i>（直接用最后一帧的 latent 作为预测）、<i>动作置零</i>、<i>动作在 batch 内打乱</i>。不同模型的 latent 尺度不同，所以主要看<b>模型误差 / copy-last 误差</b>这个比值，越小越好。</li>
+<li><b>动作依赖度</b>：把动作打乱或置零之后，单步误差上升的百分比。另外还有<b>动作辨别准确率</b>：同一段历史配上 16 个候选动作，看真实动作能否让预测误差最小（随机猜为 6.25%）。</li>
+<li><b>坍塌检查</b>：latent 协方差的 effective rank（总维度 192）、每一维的最小标准差、SIGReg 统计量。另外用一个线性 probe，从 (z<sub>t</sub>, z<sub>t+1</sub>) 回归 (dx, dy, dθ)，用 R² 衡量 latent 中有多少几何信息。</li>
+</ul>
+
+<h2 class="pb">3. 结果</h2>
+
+<h3>3.1 第 ③ 阶段：跑通最小训练</h3>
+<ul>
+<li><b>过拟合测试</b>（1 个场景，训练 30 个 epoch）：预测误差 0.028，copy-last 为 0.082。说明整个训练流程是通的。</li>
+<li><b>全量训练</b>（xyt，fs4，在 127 上训练 10 个 epoch）：单步误差 0.024，比 copy-last（0.031）低 25%，也没有坍塌（每一维的最小标准差为 0.57）。</li>
+<li>但<b>模型几乎不用动作</b>：把动作置零，误差只上升约 7%；预测距离超过 0.6 m 后，多步误差反而比 copy-last 更差。因此第 ④ 阶段额外加了只给 1 帧历史的诊断组。</li>
+</ul>
+
+<h3>3.2 第 ④ 阶段：比较动作表示（原版目标函数）</h3>
+<p>共 28 组：4 种表示 × 2 种步长 × 3 个 seed，再加 4 组只给 1 帧历史（H=1）的诊断组。下表是 3 个 seed 的均值，小字为标准差。</p>
+<table>
+<tr><th rowspan="2">表示</th><th colspan="4">fs4（每步 0.15 m）</th><th colspan="4">fs8（每步 0.30 m）</th></tr>
+<tr><th>单步 MSE</th><th>单步 ÷copy-last</th><th>1.2 m 处 ÷copy-last</th><th>打乱动作后误差↑</th><th>单步 MSE</th><th>单步 ÷copy-last</th><th>1.2 m 处 ÷copy-last</th><th>打乱动作后误差↑</th></tr>
+<tr><td>xy</td><td>0.0234</td><td>0.736</td><td>1.193</td><td>+7.2%</td><td>0.0529</td><td>0.879</td><td>1.027</td><td>+6.4%</td></tr>
+<tr><td>xyt</td><td>0.0232</td><td>0.743</td><td>1.215</td><td>+7.5%</td><td>0.0527</td><td>0.888</td><td>1.031</td><td>+6.4%</td></tr>
+<tr><td>xysc</td><td>0.0233</td><td>0.737</td><td>1.214</td><td>+8.4%</td><td>0.0524</td><td>0.873</td><td>1.028</td><td>+7.5%</td></tr>
+<tr><td>disc</td><td>0.0236</td><td>0.752</td><td>1.214</td><td>+5.1%</td><td>0.0531</td><td>0.891</td><td>1.026</td><td>+4.5%</td></tr>
+</table>
+<p class="note">seed 之间的标准差：单步 MSE 为 0.0002–0.0011，单步比值为 0.005–0.023。4 种表示之间的差距与 seed 波动处于同一量级。</p>
+<figure><img src="fig/fig_s4_rollout.png">
+<figcaption><b>图 3　原版目标函数下的多步 rollout 误差（H=3，3 个 seed 的均值）。</b>4 种表示的曲线几乎完全重合。fs4 在 0.6 m 之后比 copy-last 更差；fs8 在 1 m 附近与 copy-last 持平。</figcaption></figure>
+<figure><img src="fig/fig_s4_reliance.png">
+<figcaption><b>图 4　动作依赖度：在 batch 内打乱动作后，单步误差上升的百分比。</b>H=3 时只上升 4%–8%。H=1 时模型只能靠动作判断运动，但误差上升仍接近 0%，而且单步误差是 copy-last 的 1.16 倍，说明模型完全没有用上动作。</figcaption></figure>
+<p><b>本节结论：</b>使用原版目标函数时，<b>动作表示不影响结果</b>，瓶颈在于模型根本没有使用动作。fs8 的多步预测比 fs4 稳定。所有模型都没有坍塌，但 effective rank 只有 20–25（共 192 维），从 latent 中线性读出动作的 R² 只有 0.26–0.31（dx）和 0.07–0.17（dy、dθ）。</p>
+
+<h3>3.3 预测损失：L1 与 MSE 的对比</h3>
+<table>
+<tr><th>设置（xyt，3 个 seed）</th><th>单步 ÷copy-last</th><th>1.2 m 处 ÷copy-last</th><th>置零动作后误差↑</th><th>eff. rank</th><th>每维最小 std</th><th>probe R² dx / dy / dθ</th></tr>
+<tr><td>fs4 MSE</td><td>0.74</td><td>1.21</td><td>+7.0%</td><td>24.5</td><td>0.60</td><td>0.26 / 0.08 / 0.09</td></tr>
+<tr><td>fs4 L1</td><td>0.57</td><td>1.13</td><td>+10.7%</td><td>17.0</td><td class="no">0.16</td><td>0.24 / 0.06 / 0.06</td></tr>
+<tr><td>fs8 MSE</td><td>0.89</td><td>1.03</td><td>+3.7%</td><td>20.4</td><td>0.50</td><td>0.31 / 0.14 / 0.15</td></tr>
+<tr><td>fs8 L1</td><td>0.78</td><td>0.94</td><td>+6.7%</td><td>14.1</td><td class="no">0.05</td><td>0.32 / 0.13 / 0.14</td></tr>
+</table>
+<figure><img src="fig/fig_l1.png">
+<figcaption><b>图 5　L1 与 MSE 对比。</b>L1 的误差比更低，但 effective rank 下降约 30%，部分维度的标准差接近 0（出现了维度坍塌），线性 probe 也没有变好。</figcaption></figure>
+<p>L1 误差更低，有一部分是因为 latent 空间收缩了，而不是因为学到了更多关于动作的信息。因此<b>主实验继续使用 MSE</b>。</p>
+
+<h3>3.4 诊断：为什么模型不用动作</h3>
+<figure><img src="fig/fig_predictability.png" style="max-width:72%">
+<figcaption><b>图 6　仅凭过去的动作，能预测出多少下一步的动作？</b>在验证集上，用前 3 步动作做线性回归。fs4 下，dθ 和 dy 的 R² 分别为 0.975 和 0.954；即使只是简单地“重复上一步”，R² 也有 0.87–0.89。</figcaption></figure>
+<p>NavDP 的轨迹很平滑，几乎是匀速前进加上缓慢转弯，而 3 帧历史图像已经隐含了当前的运动趋势。因此在 H=3 时，动作输入几乎不带来新的信息。而 H=1 时模型也不用动作，说明还存在第二个问题：<b>latent 本身缺少自身运动的信息</b>，预测器很难学会“当前 latent 加上一个由动作决定的小变化”。这个诊断引出了第 ⑤ 阶段的方法。</p>
+
+<h3>3.5 第 ⑤ 阶段：反向动力学辅助损失（B1）</h3>
+<p><b>λ 的筛选</b>（xyt，fs8，H=3，1 个 seed）：</p>
+<figure><img src="fig/fig_b1_lambda.png">
+<figcaption><b>图 7　B1 权重 λ 的影响。</b>随着 λ 增大，动作辨别准确率从 11% 升到 34%，打乱动作后误差的上升幅度从 6% 增加到 109%，相对 copy-last 的误差比也持续下降。λ 从 1 到 3 时收益已经变小，之后统一取 <b>λ = 1</b>。</figcaption></figure>
+<table>
+<tr><th>设置</th><th>单步 ÷copy-last</th><th>1.2 m 处 ÷copy-last</th><th>置零动作后误差↑</th><th>打乱动作后误差↑</th><th>动作辨别 top-1</th><th>eff. rank</th></tr>
+<tr><td>fs8 H3 基线</td><td>0.895</td><td>1.032</td><td>+3.5%</td><td>+6.1%</td><td>11.2%</td><td>20.2</td></tr>
+<tr class="hl"><td>fs8 H3 + B1（λ=1）</td><td>0.671</td><td>0.754</td><td>+43.1%</td><td>+80.9%</td><td>29.9%</td><td>21.7</td></tr>
+<tr><td>fs4 H3 基线</td><td>0.742</td><td>1.237</td><td>+7.9%</td><td>+7.9%</td><td>10.5%</td><td>24.9</td></tr>
+<tr class="hl"><td>fs4 H3 + B1（λ=1）</td><td>0.783</td><td>0.903</td><td>+27.8%</td><td>+47.7%</td><td>20.8%</td><td>24.6</td></tr>
+<tr><td>fs4 H1 基线</td><td>1.156</td><td>1.047</td><td>−0.4%</td><td>+1.3%</td><td>7.7%</td><td>24.0</td></tr>
+<tr class="hl"><td>fs4 H1 + B1（λ=1）</td><td>1.010</td><td>0.920</td><td>+9.8%</td><td>+19.0%</td><td>14.1%</td><td>23.4</td></tr>
+</table>
+
+<p><b>在 B1 的基础上重新比较 4 种动作表示</b>（fs8，H=3，λ=1，每种 3 个 seed）：</p>
+<table>
+<tr><th>表示</th><th>单步 ÷copy-last<br>基线 → +B1</th><th>1.2 m 处 ÷copy-last<br>基线 → +B1</th><th>打乱动作后误差↑<br>基线 → +B1</th><th>动作辨别 top-1<br>基线 → +B1</th><th>eff. rank<br>+B1</th><th>每维最小 std<br>+B1</th></tr>
+<tr><td>xy</td><td>0.879 → 0.704 <small>±0.014</small></td><td>1.027 → 0.794 <small>±0.009</small></td><td>+6% → +67%</td><td>10.9% → 27.7%</td><td>21.1</td><td>0.56</td></tr>
+<tr><td>xyt</td><td>0.888 → 0.652 <small>±0.016</small></td><td>1.031 → <b>0.754</b> <small>±0.011</small></td><td>+6% → +87%</td><td>11.0% → 30.6%</td><td>21.4</td><td>0.58</td></tr>
+<tr class="hl"><td><b>xysc</b></td><td>0.873 → <b>0.614</b> <small>±0.011</small></td><td>1.028 → <b>0.754</b> <small>±0.011</small></td><td>+8% → <b>+101%</b></td><td>10.8% → <b>32.4%</b></td><td>21.9</td><td>0.56</td></tr>
+<tr><td>disc</td><td>0.891 → 0.879 <small>±0.009</small></td><td>1.026 → 0.930 <small>±0.018</small></td><td>+4% → +12%</td><td>（不可比*）</td><td>18.8</td><td>0.56</td></tr>
+</table>
+<p class="note">* disc 的候选动作中约 75% 都是“前进”，与真实动作完全相同，平局会被算作猜对，因此基线就已经有 65%。disc 的比较以误差比为准。</p>
+<figure><img src="fig/fig_b1_reps.png">
+<figcaption><b>图 8　加 B1 前后，4 种表示的对比（fs8，3 个 seed 的均值 ± 标准差）。</b>浅色为基线，深色为加 B1（λ=1）。加 B1 之前 4 种表示没有区别；加了之后差异明显：xysc 和 xyt 最好，xy 次之，disc 几乎没有从 B1 中获益。</figcaption></figure>
+<figure><img src="fig/fig_b1_rollout.png" style="max-width:80%">
+<figcaption><b>图 9　多步预测误差相对 copy-last 的比值（fs8）。</b>虚线为基线，在约 1 m 之后都比 copy-last 差；实线为加 B1 后，连续表示在整个 2.4 m 范围内都优于 copy-last。</figcaption></figure>
+<p><b>本节结论：</b></p>
+<ul>
+<li><b>B1 让模型真正用上了动作，而且没有引起坍塌</b>：effective rank 和每维标准差都保持不变或略有上升。</li>
+<li><b>在这个基础上，动作表示之间的差异显现出来了</b>：单步误差比的排序为 xysc（0.614）&lt; xyt（0.652）&lt; xy（0.704）≪ disc（0.879），相邻两种之间的差距约为 2–4 个标准差。
+  <ul>
+  <li>加入 heading 明显有用；</li>
+  <li>sin/cos 编码在单步预测上略好于直接用 dθ，在 1.2 m 处两者持平；</li>
+  <li>离散动作区分不了转弯的幅度和横向位移，信息损失严重。</li>
+  </ul>
+</li>
+<li><b>需要注意的地方：</b>
+  <ul>
+  <li>加了 B1 之后绝对 MSE 会变大，因为 latent 中编码了运动，相邻帧的 latent 差别变大，copy-last 的误差也随之上升。所以表中都用误差比来比较。</li>
+  <li>反向动力学头在训练集和验证集上的误差差距很大（归一化 MSE 分别为 0.16 和 0.58），说明对训练场景有过拟合。</li>
+  <li>H=1 时加 B1 也只把模型拉回到与 copy-last 持平的水平。</li>
+  </ul>
+</li>
+</ul>
+
+<h2>4. 结论</h2>
+<ol>
+<li>NavDP → LeWM 的数据转换和训练流程已经完成并经过验证。共跑了约 50 组实验，结果和日志都归档在 Torch 的 <code>/archive</code> 中。</li>
+<li>按 LeWM 原版目标函数训练时，所有动作表示的效果都一样。原因不在于“动作怎么编码”，而在于<b>平滑轨迹上动作信息对历史来说是冗余的，同时 latent 中缺少运动信息</b>。</li>
+<li>反向动力学辅助损失（B1，λ=1）能有效地让 world model 依赖动作。在此前提下，<b>建议使用 xysc（或 xyt）作为动作表示</b>：加入 heading 有明显收益，离散动作不适合。</li>
+<li>在 MSE、L1 和不同步长之间：继续使用 MSE（L1 会导致部分维度坍塌）；fs8 的多步预测更稳定。</li>
+</ol>
+
+<h2>5. 下一步</h2>
+<ul>
+<li><b>跨轨迹 / 随机跳步的位姿条件预测</b>（优先）：目标帧不再固定为下一步，而是同一条轨迹上 0.3–2 m 之外的某一帧，或者同一场景另一条轨迹上的邻近帧；动作取两帧之间的相对位姿。统计显示约 90% 的帧都能找到跨轨迹的配对（中位数 151 个候选），跨轨迹配对的横向位移 |dy| 的 90 分位数达到 1.07 m。这种设置下动作无法从历史中推断出来，也更接近 MPC 实际使用 waypoint 的方式。</li>
+<li><b>其他让模型使用动作的方法</b>：前向一致性（用 g 从预测的 latent 反推动作）、反事实对比损失、残差预测，以及用 patch token 代替 CLS 向量作为 latent。</li>
+<li><b>新的动作表示</b>：对动作做 Fourier 特征编码、多个 waypoint 组成的序列、Plücker 射线图，以及基于深度的光流场。</li>
+<li><b>导师建议中尚未完成的部分</b>：
+  <ul>
+  <li>高斯分布匹配：在同一个 batch、同一个时间步内，分别估计预测 latent 和目标 latent 的 μ 和 Σ，用 Gaussian W2 距离（Bures）或 KL 作为补充损失。</li>
+  <li>基于 CEM 的离线 image-goal 规划（MPC）。</li>
+  <li>语义监督。</li>
+  </ul>
+</li>
+<li>实验设置最终确定后，在测试集上只评估一次。</li>
+</ul>
+
+<div style="break-inside: avoid"><h3>附：实验清单与复现</h3>
+<table style="font-size:8.5pt">
+<tr><th class="l">实验组</th><th>数量</th><th class="l">配置文件 / 命名</th></tr>
+<tr><td class="l">③ 最小训练（127 服务器）</td><td>1 + 过拟合测试</td><td class="l"><code>stage3_xyt_fs4_mse_cs4_seed3072</code></td></tr>
+<tr><td class="l">④ 4 种表示 × fs4/fs8 × 3 个 seed，另加 H=1 诊断组</td><td>24 + 4</td><td class="l"><code>nav/slurm/stage4_sweep.txt</code> → <code>s4_*</code>, <code>s4diag_*</code></td></tr>
+<tr><td class="l">④ L1 对照（xyt × fs4/fs8 × 3 个 seed）</td><td>6</td><td class="l"><code>stage4_l1_sweep.txt</code> → <code>s4l1_*</code></td></tr>
+<tr><td class="l">⑤ B1 的 λ 筛选与 H=1 诊断</td><td>6</td><td class="l"><code>stage5_inv_sweep.txt</code> → <code>s5inv_*_w{0.1,0.3,1,3}</code></td></tr>
+<tr><td class="l">⑤ B1（λ=1）× 4 种表示 × 3 个 seed</td><td>12</td><td class="l"><code>stage5_inv_reps_sweep.txt</code> → <code>s5inv_*_fs8_h3_w1_*</code></td></tr>
+</table>
+<p class="note">提交方式：<code>sbatch --array=1-N --export=ALL,SWEEP=&lt;sweep 文件&gt; nav/slurm/stage4.sbatch</code>。每个任务先训练（支持断点续跑），然后自动运行 <code>nav/eval_latent.py</code>，结果写入 <code>runs/&lt;name&gt;/eval_val.json</code>，再用 <code>nav/summarize_stage4.py</code> 汇总。路径：数据在 <code>/scratch/yf2685/lewm-nav/h5</code>，运行结果在 <code>/scratch/yf2685/lewm-nav/runs</code>，归档在 <code>/archive/yf2685/lewm-nav/20261029/</code>。</p></div>
+
+</body>
+</html>
