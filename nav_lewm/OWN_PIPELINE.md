@@ -1,5 +1,10 @@
 # Xinyu's reproducible navigation world-model pipeline
 
+> Reading guide: the opening sections below are an early project snapshot and
+> contain historical statuses. For a current overview, start with
+> [Experiment status](../docs/EXPERIMENTS.md), then consult the dated entries
+> below. Do not treat an old job submission or planned task as current status.
+
 This is an independently runnable project chain for the team's capstone. It
 reuses the public LeWM backbone and prior inverse-dynamics idea; it does not
 claim either was invented here. The teammate's B1 results are separate until
