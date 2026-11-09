@@ -20,6 +20,8 @@
 | [config/train/lewm_nav.yaml](config/train/lewm_nav.yaml) | 训练配置 |
 | [docs/EXPERIMENT_PLAN.md](docs/EXPERIMENT_PLAN.md) | 完整的实验计划和各阶段结果（①～⑤） |
 | [results/](results/) | 汇总表、曲线和报告 PDF |
+| [data/splits.json](data/splits.json) | 场景划分（train 54 / val 7 / test 7），报告里所有实验都用这一份 |
+| [data/action_norm.json](data/action_norm.json) | 动作归一化参数（每个 frameskip 和表示的 mean/std）以及 dbin 的分箱边界，都在 train 上拟合 |
 
 ## 结果在哪里
 
@@ -40,4 +42,14 @@ python nav/train_nav.py nav.action_rep=xyt nav.frameskip=8 loss.inv.weight=1.0 \
 python nav/eval_latent.py --run $LEWM_RUN_ROOT/<run_name> --split val --max-k 8 --max-clips 20000
 ```
 
-脚本里的路径（`/scratch/yf2685/...`）和 Slurm 账号都是 yf 的，换人运行时需要改。`splits.json` 目前在 Torch 的 `/scratch/yf2685/lewm-nav/h5/splits.json`，还没有放进来。
+脚本里的路径（`/scratch/yf2685/...`）和 Slurm 账号都是 yf 的，换人运行时需要改。
+
+## 训练好的 checkpoint
+
+在 Torch 上：`/scratch/yf2685/share_xf810/`，只对 xf810 开放了读权限。里面有：
+- xyt、xysc 两种表示，加 B1 和不加 B1，各 3 个 seed，第 10 个 epoch 的权重
+- dbin 加 B1 的 3 个 seed
+- 每个 run 的 `config.yaml`、`eval_val.json`，以及 `splits.json`、`action_norm.json`
+- 一份说明怎么加载的 README
+
+权重文件比较大，不放进 git。

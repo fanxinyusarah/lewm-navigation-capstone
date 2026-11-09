@@ -20,9 +20,9 @@ B1 的实现本身基本一致：
 | **训练量** | 10 个完整 epoch，batch 128，约 1 万步，相当于约 130 万个样本（按 val 的 clip 数推算的估计值） | 30 epoch × `limit_train_batches=100`，batch 32，**共 3000 步，约 9.6 万个样本** |
 | batch size | 128 | 32 |
 | 数据 | NavDP 原始轨迹，用 `nav/convert_navdp.py` 转换；每帧存一行，按 `frameskip=8` 取观测，`clip_stride=4` | MP3D `nav_waypoint8` HDF5，每 8 帧预先抽一行，`frameskip=1` |
-| 场景划分 | `splits.json`：场景名排序后 `random.Random(0).shuffle`，54/7/7 | `scene_split_54_7_7.json`，数量相同，**不确定是不是同一批场景** |
+| 场景划分 | [`yf/data/splits.json`](../data/splits.json)：场景名排序后 `random.Random(0).shuffle`，54/7/7 | `scene_split_54_7_7.json`，数量相同，**但不是同一批场景**：主线 Habitat 验证用的 `JF19kD82Mey`、`jtcxE69GiFV` 在 yf 这份里属于 train |
 | 动作坐标 | x 朝前、y 朝左，dθ>0 为左转，有单元测试 | 转换到 [前, 左, yaw]，注释里写的是只做了抽样检查 |
-| 动作归一化 | 用 train 全部行的 block 位移计算每维的 mean/std | 用 `get_column_normalizer` 在 train 上拟合，口径大致相同，但具体数值还没有比对 |
+| 动作归一化 | 用 train 全部行的 block 位移计算每维的 mean/std，具体数值见 [`yf/data/action_norm.json`](../data/action_norm.json)（例如 fs8 下 dx 的 mean 0.294 m、std 0.042 m） | 用 `get_column_normalizer` 在 train 上拟合，口径大致相同，但具体数值还没有比对 |
 | 精度 | bf16-mixed | bf16 |
 | 评估 | `eval_latent.py`：val 上最多 2 万个 clip；看相对 copy-last 的比值、动作打乱增益、动作辨别 top-1、多步 rollout | 训练时只用 20 个 val batch；另外有自己的评估脚本 |
 
@@ -43,6 +43,6 @@ B1 的实现本身基本一致：
 ## 4. 建议的对齐顺序
 
 1. **训练量**：去掉 `limit_train_batches`，batch 128，跑 10 个完整 epoch；或者两边约定一个相同的总步数。
-2. **场景划分**：比较 `splits.json` 和 `scene_split_54_7_7.json`，统一用其中一份。
+2. **场景划分**：比较 `yf/data/splits.json` 和 `scene_split_54_7_7.json`，统一用其中一份。planning 和 Habitat 验证尤其要注意：用 yf 的模型时，不能在 `JF19kD82Mey`、`jtcxE69GiFV` 上测，因为这两个场景在 yf 的 train 集里。
 3. **评估**：统一看相对 copy-last 的比值、动作打乱增益、top-1，可以直接用 `nav/eval_latent.py`。
 4. 如果前三项对齐后结果还对不上，再比对数据转换：抽几条同一场景、同一轨迹的样本，对比动作的数值和归一化参数。
