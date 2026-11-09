@@ -2,7 +2,7 @@
 
 > Reading guide: the opening sections below are an early project snapshot and
 > contain historical statuses. For a current overview, start with
-> [Experiment status](../docs/EXPERIMENTS.md), then consult the dated entries
+> [Experiment status](../../../docs/EXPERIMENTS.md), then consult the dated entries
 > below. Do not treat an old job submission or planned task as current status.
 
 This is an independently runnable project chain for the team's capstone. It

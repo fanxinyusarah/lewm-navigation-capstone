@@ -1,6 +1,6 @@
 # 实验与状态
 
-> 本页是可读入口，不代替原始配置、日志和 [OWN_PIPELINE.md](../nav_lewm/OWN_PIPELINE.md)。旧任务名和编号属于历史记录；提交脚本前先核对路径和依赖。
+> 本页是可读入口，不代替原始配置、日志和 [OWN_PIPELINE.md](../archive/experiment_snapshot/nav_lewm/OWN_PIPELINE.md)。旧任务名和编号属于历史记录；提交脚本前先核对路径和依赖。
 
 ## 研究主线
 
