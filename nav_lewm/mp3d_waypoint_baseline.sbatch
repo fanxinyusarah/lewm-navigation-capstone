@@ -1,0 +1,32 @@
+#!/bin/bash
+# Initial full-data-source, fixed 500-update diagnostic, not convergence.
+#SBATCH --job-name=mp3d-waypoint-baseline
+#SBATCH --partition=l40s_public
+#SBATCH --account=torch_pr_926_general
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=6
+#SBATCH --mem=32G
+#SBATCH --time=04:00:00
+#SBATCH --output=/scratch/xf810/nav/le-wm-nav-action/logs/mp3d-waypoint-baseline-%j.out
+set -euo pipefail
+condition="${1:?continuous or no_action required}"
+seed="${2:-3072}"
+case "$seed" in ''|*[!0-9]*) exit 2 ;; esac
+case "$condition" in
+  continuous) config=nav_continuous ;;
+  no_action) config=nav_no_action ;;
+  *) exit 2 ;;
+esac
+repo=/scratch/xf810/nav/le-wm-nav-action
+data=/scratch/xf810/lewm_data/navdp_mp3d_v01_waypoint_full
+export PYTHONPATH="$repo:/scratch/xf810/lewm_hdf5plugin"
+export STABLEWM_HOME=/scratch/xf810/lewm_runs
+cd "$repo"
+/scratch/xf810/envs/lewm310/bin/python -m nav_lewm.validate_hdf5 --train "$data/nav_waypoint5_train.h5" --val "$data/nav_waypoint5_val.h5" --representation continuous
+/scratch/xf810/envs/lewm310/bin/python train_nav.py "data=$config" \
+  "data.dataset.name=$data/nav_waypoint5_train.h5" "data.validation_dataset.name=$data/nav_waypoint5_val.h5" \
+  data.dataset.frameskip=1 data.validation_dataset.frameskip=1 \
+  "output_model_name=mp3d_waypoint_${condition}_s${seed}_${SLURM_JOB_ID}" "subdir=mp3d_waypoint_${condition}_s${seed}_${SLURM_JOB_ID}" \
+  "seed=$seed" num_preds=1 trainer.max_epochs=10 +trainer.log_every_n_steps=1 \
+  +trainer.limit_train_batches=50 +trainer.limit_val_batches=20 loader.batch_size=32 \
+  loader.num_workers=6 loader.persistent_workers=true loader.prefetch_factor=2 loader.pin_memory=true

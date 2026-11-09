@@ -1,0 +1,30 @@
+{
+  "dataset": "InternRobotics/InternData-N1",
+  "revision": "v0.5-mini",
+  "source_group": "vln_ce/r2r",
+  "archive_prefix": "vln_ce/traj_data/r2r",
+  "camera_view": "125cm_0deg",
+  "selection_rule": "The seven smallest VLN-CE R2R scene archives listed by the repository API were selected before reading their training losses. This caps the first real comparison at 3,637,471,518 compressed bytes while preserving scene-level scaling.",
+  "archive_sizes_bytes": {
+    "gZ6f7yhEvPG": 69184469,
+    "YmJkqBEsHnH": 235833953,
+    "HxpKQynjfin": 359329429,
+    "XcA2TqTSSAj": 429370105,
+    "GdvgFV5R1Z5": 685180550,
+    "Pm6F8kyY3z2": 692202979,
+    "D7G3Y4RVNrH": 1166370033
+  },
+  "split": {
+    "train": [
+      "vln_ce/r2r/gZ6f7yhEvPG",
+      "vln_ce/r2r/YmJkqBEsHnH",
+      "vln_ce/r2r/XcA2TqTSSAj",
+      "vln_ce/r2r/GdvgFV5R1Z5",
+      "vln_ce/r2r/Pm6F8kyY3z2"
+    ],
+    "val": [
+      "vln_ce/r2r/HxpKQynjfin",
+      "vln_ce/r2r/D7G3Y4RVNrH"
+    ]
+  }
+}

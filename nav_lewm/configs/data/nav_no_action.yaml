@@ -1,0 +1,27 @@
+# Diagnostic control for the action-representation ablation.  It deliberately
+# uses the same continuous-action HDF5 data and normalizer as A0, then
+# train_nav.py zeroes the encoded action before LeWM prediction.  This keeps
+# image data, prediction horizon, predictor shape, loss, and optimization
+# identical while removing all action information.
+action_representation: no_action
+num_action_tokens: null
+dataset:
+  num_steps: ${eval:'${num_preds} + ${history_size}'}
+  frameskip: 1
+  name: ???
+  format: hdf5
+  keys_to_load:
+    - pixels
+    - action
+  keys_to_cache:
+    - action
+validation_dataset:
+  num_steps: ${eval:'${num_preds} + ${history_size}'}
+  frameskip: 1
+  name: ???
+  format: hdf5
+  keys_to_load:
+    - pixels
+    - action
+  keys_to_cache:
+    - action

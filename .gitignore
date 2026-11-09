@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.env
+*.h5
+*.hdf5
+*.pt
+*.ckpt
+*.npz
+*.tar
+*.tar.gz
+wandb/
+logs/
