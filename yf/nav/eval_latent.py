@@ -59,6 +59,37 @@ def ridge_r2(x, y, lam=1e-2):
 
 
 N_CAND = 16
+SIGREG_PROJ_SEED = 1234  # SIGReg samples fresh projections per call; fix them so checkpoints are comparable
+
+
+def variance_shares(z):
+    """Share of total variance in the top 1 / 5 / 20 principal directions."""
+    ev = torch.linalg.eigvalsh(torch.cov(z.double().T)).flip(0).clamp_min(0)
+    c = ev.cumsum(0) / ev.sum()
+    return {f"var_share_top{k}": float(c[k - 1]) for k in (1, 5, 20)}
+
+
+def load_inv_head(cfg, wpath, action_dim):
+    """Inverse-dynamics head saved next to weights_epoch_k.pt (B1 runs only); same architecture as train_nav."""
+    path = wpath.with_name(wpath.name.replace("weights_epoch_", "inv_head_epoch_"))
+    if float(OmegaConf.select(cfg, "loss.inv.weight", default=0.0)) <= 0 or not path.exists():
+        return None
+    d, h = cfg.embed_dim, cfg.loss.inv.hidden
+    head = torch.nn.Sequential(torch.nn.Linear(2 * d, h), torch.nn.GELU(), torch.nn.Linear(h, h), torch.nn.GELU(),
+                               torch.nn.Linear(h, action_dim))
+    head.load_state_dict(torch.load(path, map_location="cpu"))
+    return head.cuda().eval()
+
+
+@torch.no_grad()
+def inv_loss(head, emb, action, cfg):
+    """Same objective as train_nav.nav_forward: MSE on normalised actions, grouped CE for disc / dbin."""
+    a_hat = head(torch.cat([emb[:, :-1], emb[:, 1:]], -1)).float()
+    if cfg.nav.action_rep in ("disc", "dbin"):
+        sizes = [action.size(-1)] if cfg.nav.action_rep == "disc" else list(cfg.nav.dbin_bins)
+        return float(sum(F.cross_entropy(h.flatten(0, 1), t.argmax(-1).flatten())
+                         for h, t in zip(a_hat.split(sizes, -1), action.split(sizes, -1))) / len(sizes))
+    return float((a_hat - action).pow(2).mean())
 
 
 @torch.no_grad()
@@ -100,6 +131,7 @@ def main():
     ap.add_argument("--max-clips", type=int, default=20000)
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", default=None, help="default: <run>/eval_<split>.json")
     args = ap.parse_args()
 
     run = Path(args.run)
@@ -116,6 +148,7 @@ def main():
     model.load_state_dict(torch.load(wpath, map_location="cpu"))
     model = model.cuda().eval()
     sigreg = SIGReg(**cfg.loss.sigreg.kwargs).cuda()
+    inv_head = load_inv_head(cfg, wpath, ds.action_input_dim)
 
     g = torch.Generator().manual_seed(args.seed)
     idx = torch.randperm(len(ds), generator=g)[: args.max_clips].tolist()
@@ -128,6 +161,7 @@ def main():
     tgt_sq, tgt_sum, n_seen = 0.0, 0.0, 0  # per-(k, dim) sums for the target variance
     all_emb, probe_x, sig_vals = [], [], []
     disc_hits, disc_rank_sum, disc_n = 0, 0.0, 0
+    inv_sum, inv_n = 0.0, 0
 
     for batch in loader:
         pixels = batch["pixels"].cuda()
@@ -157,7 +191,12 @@ def main():
         n_seen += len(tgt)
         all_emb.append(emb[:, H - 1].cpu())
         probe_x.append(torch.cat([emb[:, H - 1], emb[:, H]], -1).cpu())
-        sig_vals.append(float(sigreg(emb.transpose(0, 1))))
+        with torch.random.fork_rng(devices=[emb.device]):  # same projections for every batch and checkpoint
+            torch.manual_seed(SIGREG_PROJ_SEED)
+            sig_vals.append(float(sigreg(emb.transpose(0, 1))))
+        if inv_head is not None:  # same pairs as training: the first H+1 observations of the clip
+            inv_sum += inv_loss(inv_head, emb[:, : H + 1], action[:, :H].float(), cfg) * len(emb)
+            inv_n += len(emb)
 
     # probe targets: the raw block action between obs H-1 and H of each clip
     fs = ds.frameskip
@@ -182,9 +221,13 @@ def main():
         "rollout": {n: {m: (v / n_seen).tolist() for m, v in d.items()} for n, d in sums.items()},
         "collapse": {
             "emb_std_mean": float(Z.std(0).mean()), "emb_std_min": float(Z.std(0).min()),
+            "emb_std_p10": float(Z.std(0).quantile(0.1)), "emb_std_median": float(Z.std(0).median()),
+            "n_dims_std_below_0.1": int((Z.std(0) < 0.1).sum()),
             "effective_rank": effective_rank(Z), "embed_dim": Z.shape[1],
-            "sigreg_mean": float(np.mean(sig_vals)),
+            **variance_shares(Z),
+            "sigreg_mean": float(np.mean(sig_vals)), "sigreg_proj_seed": SIGREG_PROJ_SEED,
         },
+        "inv_loss": inv_sum / inv_n if inv_n else None,
         "probe_r2_dx_dy_dtheta": ridge_r2(torch.cat(probe_x).double(), y),
         "action_discrimination": {"n_candidates": N_CAND, "chance": 1 / N_CAND,
                                   "top1_acc": disc_hits / max(disc_n, 1), "mean_rank": disc_rank_sum / max(disc_n, 1),
@@ -193,10 +236,11 @@ def main():
     }
     for n in names:  # MSE normalised by the target variance (1.0 = predicting the mean embedding)
         result["rollout"][n]["nmse"] = (sums[n]["mse"] / n_seen / var).tolist()
-    out = run / f"eval_{args.split}.json"
+    out = Path(args.out) if args.out else run / f"eval_{args.split}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     json.dump(result, open(out, "w"), indent=2)
     print(json.dumps({k: result[k] for k in ("n_clips", "metres_at_k", "collapse", "probe_r2_dx_dy_dtheta",
-                                                         "action_discrimination")}, indent=1))
+                                                         "action_discrimination", "inv_loss")}, indent=1))
     for n in names:
         print(f"{n:16s} mse@k:", " ".join(f"{v:.4f}" for v in result["rollout"][n]["mse"]))
     print("saved", out)

@@ -1,0 +1,6 @@
+s4_xysc_fs8_h3_seed3072
+s4_xysc_fs8_h3_seed1
+s4_xysc_fs8_h3_seed2
+s5inv_xysc_fs8_h3_w1_seed3072
+s5inv_xysc_fs8_h3_w1_seed1
+s5inv_xysc_fs8_h3_w1_seed2
