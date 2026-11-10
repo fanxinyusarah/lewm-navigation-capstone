@@ -21,7 +21,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 KS = (1, 2, 4, 8)
-RANK_KEYS = [("top1", "top-1 (truth)"), ("top1_vs_structured", "top-1 vs structured"), ("mean_rank", "mean rank"),
+RANK_KEYS = [("top1", "top-1 (truth)"), ("chance_top1", "chance top-1"), ("top1_vs_structured", "top-1 vs structured"), ("mean_rank", "mean rank"),
              ("geo_spearman", "ρ(score, endpoint err)"), ("endpoint_err_pick_m", "err pick [m]"),
              ("endpoint_err_random_m", "err random [m]"), ("endpoint_err_best_m", "err best [m]")]
 
@@ -40,7 +40,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--names", default="nav/slurm/stage6_runs.txt")
+    ap.add_argument("--names", default="nav/slurm/stage7_runs.txt")
     ap.add_argument("--prefix", default="val_ep", help="json name prefix, e.g. smoke_val_ep")
     args = ap.parse_args()
     out = Path(args.out)
@@ -58,6 +58,24 @@ def main():
 
     lines = ["# Stage 7: is latent distance to the goal a usable planning cost? (val, last epoch)", "",
              f"mean ± std over seeds; {', '.join(f'{g} (n={len(r)})' for g, r in groups.items())}", ""]
+
+    # Overview: one row per group, score = mse
+    lines += ["## Overview (score = latent MSE; top-1 is tie-aware, chance in brackets; "
+              "err = endpoint error of the model's pick vs. random pick, metres)", "",
+              "| group | n | ρ latent~dist | " + " | ".join(f"top-1 k={k}" for k in (1, 4)) + " | "
+              + " | ".join(f"err pick / random k={k}" for k in (2, 4, 8)) + " |", "|---" * 9 + "|"]
+    for g, rs in groups.items():
+        rs = [r for r in rs if "goal_ranking" in r and "latent_vs_geometry" in r]
+        if not rs:
+            continue
+        bm = [r["goal_ranking"]["by_metric"]["mse"] for r in rs]
+        mean = lambda key, k: np.mean([b[key][k - 1] for b in bm if key in b])
+        rho = np.mean([r["latent_vs_geometry"]["within_goal_spearman"]["mse"]["dist"] for r in rs])
+        top = [f"{mean('top1', k):.3f} ({mean('chance_top1', k) if 'chance_top1' in bm[0] else rs[0]['goal_ranking']['chance_top1']:.3f})"
+               for k in (1, 4)]
+        err = [f"{mean('endpoint_err_pick_m', k):.3f} / {mean('endpoint_err_random_m', k):.3f}" for k in (2, 4, 8)]
+        lines.append(f"| {g} | {len(rs)} | {rho:.3f} | " + " | ".join(top) + " | " + " | ".join(err) + " |")
+    lines.append("")
 
     # Part A
     lines += ["## A. Latent distance vs. geometry (within an episode)", "",
@@ -97,7 +115,8 @@ def main():
                       f"{gr['n_clips']} clips/seed", "", "| k | " + " | ".join(lbl for _, lbl in RANK_KEYS) + " |",
                       "|---" * (len(RANK_KEYS) + 1) + "|"]
             for k in KS:
-                row = [ms([r["goal_ranking"]["by_metric"][m][key][k - 1] for r in rs]) for key, _ in RANK_KEYS]
+                row = [ms([r["goal_ranking"]["by_metric"][m][key][k - 1] for r in rs
+                           if key in r["goal_ranking"]["by_metric"][m]]) for key, _ in RANK_KEYS]
                 lines.append(f"| {k} | " + " | ".join(row) + " |")
             lines.append("")
 
@@ -106,7 +125,7 @@ def main():
 
     # figure
     fig, axes = plt.subplots(1, 4, figsize=(17, 3.6))
-    colors = dict(zip(groups, plt.rcParams["axes.prop_cycle"].by_key()["color"]))
+    colors = {g: plt.get_cmap("tab20")(i % 20) for i, g in enumerate(groups)}
     for g, rs in groups.items():
         rs_b = [r for r in rs if "goal_ranking" in r]
         for ax, (key, title) in zip(axes[:3], [("top1", "top-1 of the true sequence"),

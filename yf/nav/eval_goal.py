@@ -17,7 +17,8 @@ Part B -- multi-step candidate ranking against a goal image.
     * in-batch negatives: recorded futures of other clips (--n-batch-neg)
     * structured negatives: straight ahead, constant arcs dtheta in {+-0.1, +-0.2, +-0.35} rad per step at the
       mean step length (inside the training distribution), and the truth mirrored left/right
-  Reported per k: top-1 / mean rank of the truth (all candidates, and against structured negatives only), and
+  Reported per k (tie-aware: candidates whose model input equals the truth's are not counted as beating it,
+  which matters for disc / dbin): top-1 / mean rank of the truth (all candidates, and against structured negatives only), and
   a geometric check over the non-true candidates: Spearman rho between the model score and the endpoint error
   ||p_c(k) - p_true(k)|| of the commanded poses, and the endpoint error of the model's pick vs. random / best.
   Caveat: the outcome of a non-recorded candidate is only known as its commanded pose (no images, no
@@ -195,8 +196,9 @@ def part_b(model, ds, act_enc, H, args, rng):
     struct_names = ["straight"] + [f"arc{d:+.2f}" for d in ARC_DTHETA] + ["mirror"]
     S, NB = len(struct_names), args.n_batch_neg
     acc = {m: {k: [] for k in ("rank_all", "rank_struct", "geo_rho", "err_pick", "err_rand", "err_best",
-                               "pick_struct")} for m in ("mse", "cos")}
-    pos, reenc_err = 0, 0.0
+                               "pick_struct", "valid_all", "valid_struct", "chance")} for m in ("mse", "cos")}
+    pos, reenc_err, n_differ = 0, 0.0, []
+    tie_gen = torch.Generator().manual_seed(args.seed)
     for batch in loader:
         B = batch["pixels"].shape[0]
         clip_ids = idx[pos: pos + B]
@@ -234,17 +236,26 @@ def part_b(model, ds, act_enc, H, args, rng):
                 z = torch.cat([z, p], 1)
         preds = torch.cat(preds, 1).view(B, C, K, -1)
 
+        # (B, C-1, K): candidate's model input differs from the truth's in some step <= k (discrete reps tie a lot)
+        differs = (cand_in[:, 1:] != cand_in[:, :1]).any(-1).cummax(-1).values.cpu()
+        n_differ.append(differs.double().mean((0, 1)))
         end = compose_t(cand_raw)  # (B, C, K, 3) commanded poses
         err = (end[..., :2] - end[:, :1, :, :2]).norm(dim=-1)  # endpoint error vs. truth, (B, C, K)
         for m, score in latent_dist(preds, goals[:, None]).items():  # (B, C, K)
             score, ok_ = score.double().cpu(), ok
-            r_all = (score[:, 1:] < score[:, :1]).sum(1)  # (B, K) candidates beating the truth
-            r_str = (score[:, 1 + NB:] < score[:, :1]).sum(1)
+            beats = (score[:, 1:] < score[:, :1]) & differs  # tie-aware: identical inputs cannot beat the truth
+            r_all = beats.sum(1)  # (B, K) candidates beating the truth
+            r_str = beats[:, NB:].sum(1)
             alt_s, alt_e = score[:, 1:].transpose(1, 2), err[:, 1:].transpose(1, 2).cpu()  # (B, K, C-1)
-            pick = alt_s.argmin(-1, keepdim=True)
+            # random tie-break among identical scores (discrete reps), so ties do not favour any candidate type
+            pick = (alt_s + 1e-9 * alt_s.abs().amax((1, 2), keepdim=True) * torch.rand(alt_s.shape, generator=tie_gen)
+                    ).argmin(-1, keepdim=True)
             a = acc[m]
             a["rank_all"].append(r_all[ok_])
             a["rank_struct"].append(r_str[ok_])
+            a["valid_all"].append(differs.any(1)[ok_].double())  # (B, K): at least one differing candidate
+            a["valid_struct"].append(differs[:, NB:].any(1)[ok_].double())
+            a["chance"].append(1 / (1 + differs.sum(1)[ok_].double()))
             a["geo_rho"].append(spearman(alt_s, alt_e)[ok_])
             a["err_pick"].append(alt_e.gather(-1, pick)[..., 0][ok_])
             a["err_rand"].append(alt_e.mean(-1)[ok_])
@@ -252,16 +263,21 @@ def part_b(model, ds, act_enc, H, args, rng):
             a["pick_struct"].append((pick[..., 0] >= NB)[ok_].double())
 
     res = {"n_clips": None, "n_candidates": C, "n_batch_neg": NB, "structured": struct_names,
-           "step_m": step_m, "chance_top1": 1 / C, "truth_reencode_max_abs_err": reenc_err, "by_metric": {}}
+           "step_m": step_m, "chance_top1": 1 / C, "truth_reencode_max_abs_err": reenc_err,
+           "frac_candidates_differing_from_truth": torch.stack(n_differ).mean(0).tolist(), "by_metric": {}}
     if reenc_err > 1e-3:
         print(f"WARNING: re-encoded true actions differ from the dataset input (max abs err {reenc_err:.3g})")
     for m, a in acc.items():
         a = {k: torch.cat(v).double() for k, v in a.items()}
         res["n_clips"] = len(a["rank_all"])
         res["by_metric"][m] = {
-            "top1": (a["rank_all"] == 0).double().mean(0).tolist(),
-            "mean_rank": a["rank_all"].mean(0).tolist(),
-            "top1_vs_structured": (a["rank_struct"] == 0).double().mean(0).tolist(),
+            # over clips with >= 1 candidate whose input differs from the truth; chance = mean 1/(1 + #differing)
+            "top1": (((a["rank_all"] == 0) * a["valid_all"]).sum(0) / a["valid_all"].sum(0)).tolist(),
+            "chance_top1": ((a["chance"] * a["valid_all"]).sum(0) / a["valid_all"].sum(0)).tolist(),
+            "mean_rank": ((a["rank_all"] * a["valid_all"]).sum(0) / a["valid_all"].sum(0)).tolist(),
+            "top1_vs_structured": (((a["rank_struct"] == 0) * a["valid_struct"]).sum(0)
+                                   / a["valid_struct"].sum(0)).tolist(),
+            "frac_clips_valid": a["valid_all"].mean(0).tolist(),
             "geo_spearman": a["geo_rho"].nanmean(0).tolist(),
             "endpoint_err_pick_m": a["err_pick"].mean(0).tolist(),
             "endpoint_err_random_m": a["err_rand"].mean(0).tolist(),
