@@ -28,6 +28,8 @@
 - B1 的 λ 筛选：[results/stage5/b1_inverse_dynamics.txt](results/stage5/b1_inverse_dynamics.txt)
 - B1 × 6 种动作表示（3 个 seed）：[results/stage5/b1_six_reps_fs8.txt](results/stage5/b1_six_reps_fs8.txt)
 - 不加 B1 时 4 种表示的比较：[results/stage4/stage4_table.md](results/stage4/stage4_table.md)
+- 逐 epoch 收敛与表示检查（Stage 6，含归一化 MSE）：[results/stage6/stage6_epochs.md](results/stage6/stage6_epochs.md)
+- latent 距离能否当规划代价、多步候选排序（Stage 7，离线）：[results/stage7/README.md](results/stage7/README.md)
 - 报告（2026-10-30）：[results/report/LeWM_Nav_report_2026-10-30.pdf](results/report/LeWM_Nav_report_2026-10-30.pdf)
 
 ## 运行

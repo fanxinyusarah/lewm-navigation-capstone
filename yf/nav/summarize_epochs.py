@@ -57,6 +57,11 @@ def from_eval(d):
     for k in KS:
         if k <= len(r["model"]["mse"]):
             m[f"ratio_k{k}"] = r["model"]["mse"][k - 1] / r["copylast"]["mse"][k - 1]
+    if "nmse" in r["model"]:  # MSE / target variance: scale-free, comparable across models (1 = predict the mean)
+        for k in KS:
+            if k <= len(r["model"]["nmse"]):
+                m[f"nmse_k{k}"] = r["model"]["nmse"][k - 1]
+        m["nmse_copylast_k1"] = r["copylast"]["nmse"][0]
     m["mse_k1"] = r["model"]["mse"][0]
     m["copylast_k1"] = r["copylast"]["mse"][0]
     m["shuffle_gain_k1"] = r["shuffled_action"]["mse"][0] / r["model"]["mse"][0] - 1
@@ -102,6 +107,9 @@ PANELS = [  # (title, [(split, metric, label)])
     ("model / copy-last, k=1", [("val", "ratio_k1", "val"), ("train", "ratio_k1", "train")]),
     ("model / copy-last, k=4", [("val", "ratio_k4", "val"), ("train", "ratio_k4", "train")]),
     ("model / copy-last, k=8", [("val", "ratio_k8", "val"), ("train", "ratio_k8", "train")]),
+    ("normalised MSE (MSE / Var z), val", [("val", "nmse_k1", "k=1"), ("val", "nmse_k4", "k=4"),
+                                           ("val", "nmse_k8", "k=8")]),
+    ("normalised MSE k=1: model vs copy-last", [("val", "nmse_k1", "model"), ("val", "nmse_copylast_k1", "copy-last")]),
     ("inverse-dynamics loss", [("val", "inv_loss_eval", "val"), ("train", "inv_loss_eval", "train")]),
     ("shuffled-action gain, k=1", [("val", "shuffle_gain_k1", "val")]),
     ("action discrimination top-1", [("val", "top1", "val")]),
@@ -113,7 +121,8 @@ PANELS = [  # (title, [(split, metric, label)])
     ("probe R² (val)", [("val", "probe_dx", "dx"), ("val", "probe_dy", "dy"), ("val", "probe_dth", "dθ")]),
 ]
 STYLES = ["-", "--", ":"]
-TABLE = [("val", "ratio_k1"), ("val", "ratio_k4"), ("val", "ratio_k8"), ("log_val", "pred_loss"),
+TABLE = [("val", "ratio_k1"), ("val", "ratio_k4"), ("val", "ratio_k8"), ("val", "nmse_k1"), ("val", "nmse_k8"),
+         ("val", "nmse_copylast_k1"), ("log_val", "pred_loss"),
          ("log_val", "copylast_mse_metric"), ("val", "inv_loss_eval"), ("train", "inv_loss_eval"),
          ("val", "shuffle_gain_k1"), ("val", "top1"), ("val", "effective_rank"), ("val", "emb_std_p10"),
          ("val", "var_share_top1"), ("val", "sigreg_mean"), ("val", "probe_dx"), ("val", "probe_dth")]
