@@ -186,6 +186,15 @@ def main():
                     result["realized"] = relative_motion(p0, h0, p2, h2).tolist()
                     result["commanded"] = [dx, dy, dth]
                     result["collided"] = collided
+                elif op == "topdown":  # navigable mask at a floor height, for trajectory plots
+                    mpp = float(cmd.get("mpp", 0.05))
+                    height = float(cmd.get("height", pose()[0][1]))
+                    mask = np.asarray(sim.pathfinder.get_topdown_view(mpp, height), dtype=np.uint8) * 255
+                    lower, _ = sim.pathfinder.get_bounds()
+                    buf = io.BytesIO()
+                    Image.fromarray(mask).save(buf, format="PNG")
+                    result = {"mask_png_base64": base64.b64encode(buf.getvalue()).decode("ascii"),
+                              "origin_xz": [float(lower[0]), float(lower[2])], "mpp": mpp}
                 elif op == "close":
                     emit({"ok": True, "closed": True})
                     break

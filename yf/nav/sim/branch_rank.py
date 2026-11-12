@@ -68,20 +68,23 @@ def sample_episode(sim, rng, args, color=None):
             "geo_start": d0, "start_pos": sim("observe", image=False)["position"]}
 
 
-def execute_candidates(sim, goal_pos, cands):
-    """Execute each candidate from the saved start; returns final geodesic, Euclidean distance, collisions."""
-    geo, euc, col = [], [], []
+def execute_candidates(sim, goal_pos, cands, render_final=False, color=None):
+    """Execute each candidate from the saved start; returns final geodesic, Euclidean distance, collisions and
+    (render_final) the true final observation of every candidate."""
+    geo, euc, col, finals = [], [], [], []
     for seq in cands:
         sim("restore", name="start", image=False)
         collided = False
-        for wp in seq:
-            r = sim("step_waypoint", waypoint=wp.tolist(), image=False)
+        for i, wp in enumerate(seq):
+            r = sim("step_waypoint", waypoint=wp.tolist(), image=render_final and i == len(seq) - 1)
             collided |= r["collided"]
+        if render_final:
+            finals.append(decode_rgb(r, color))
         d = sim("geodesic", to=goal_pos)["geodesic_m"]
         geo.append(np.nan if d is None else d)
         euc.append(float(np.hypot(*(np.asarray(r["position"]) - np.asarray(goal_pos))[[0, 2]])))
         col.append(collided)
-    return np.array(geo), np.array(euc), np.array(col)
+    return np.array(geo), np.array(euc), np.array(col), finals
 
 
 def main():
@@ -99,6 +102,8 @@ def main():
     ap.add_argument("--habitat-python", default=DEFAULT_HABITAT_PYTHON)
     ap.add_argument("--bridge-args", nargs="*", default=[], help="extra habitat_bridge args (camera defaults are calibrated)")
     ap.add_argument("--color", default=None, help="ColorMap json (check_render --fit-color, fitted on a train scene)")
+    ap.add_argument("--true-latent", action="store_true",
+                    help="also render every candidate's final view and score it (perfect-predictor reference)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -117,7 +122,7 @@ def main():
             ep = sample_episode(sim, rng, args, color)
             if ep is None:
                 continue
-            geo, euc, col = execute_candidates(sim, ep["goal_pos"], cands)
+            geo, euc, col, finals = execute_candidates(sim, ep["goal_pos"], cands, args.true_latent, color)
             ok = np.isfinite(geo)
             if ok.sum() < len(seqs) // 2:
                 continue
@@ -138,6 +143,18 @@ def main():
                     "pick_collided": bool(col[pick]),
                     "goal_latent_dist_start": float(m.distance(z[2], goal, args.metric)),
                 }
+                if args.true_latent:  # "perfect predictor": score the true final observation of every candidate
+                    zt = torch.cat([m.encode(finals[i: i + 64]) for i in range(0, len(finals), 64)])
+                    st = m.distance(zt, goal, args.metric).cpu().double()
+                    okt = torch.from_numpy(ok)
+                    pick_t = int(np.argmin(np.where(ok, st.numpy(), np.inf)))
+                    rec["models"][name].update({
+                        "rho_true_latent": float(spearman(st[okt], torch.from_numpy(geo[ok]))),
+                        "geo_pick_true_latent": float(geo[pick_t]),
+                        "rho_pred_vs_true_latent": float(spearman(score[okt], st[okt])),
+                        "pred_true_cos_median": float((1 - torch.nn.functional.cosine_similarity(
+                            pred[:, -1], zt, dim=-1)).median()),
+                    })
             episodes.append(rec)
             print(f"ep {len(episodes)}: start {rec['geo_start']:.2f} m | best {rec['geo_best']:.2f} "
                   f"random {rec['geo_random']:.2f} | " + " ".join(f"{n}: {v['geo_pick']:.2f} (rho {v['rho']:.2f})"

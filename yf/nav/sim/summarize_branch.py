@@ -49,6 +49,10 @@ def main():
                 per_run[run]["pick_collided"].append(float(m["pick_collided"]))
                 per_run[run]["beats_random"].append(float(m["geo_pick"] < e["geo_random"]))
                 per_run[run]["beats_straight"].append(float(m["geo_pick"] < e["geo_straight"] - 1e-6))
+                for extra in ("rho_true_latent", "geo_pick_true_latent", "rho_pred_vs_true_latent",
+                              "pred_true_cos_median"):
+                    if extra in m:
+                        per_run[run][extra].append(m[extra])
 
     n_ep = len(base["geo_start"])
     groups = defaultdict(list)
@@ -56,6 +60,8 @@ def main():
         groups[group_of(run)].append(run)
     keys = ["geo_pick", "progress_vs_random", "gap_closed", "rho", "pick_in_best10pct", "beats_random",
             "beats_straight", "pick_collided"]
+    keys += [k for k in ("rho_true_latent", "geo_pick_true_latent", "rho_pred_vs_true_latent", "pred_true_cos_median")
+             if any(k in per_run[r] for r in per_run)]
     lines = [f"# Step 4b: simulator branch ranking ({args.tag})", "",
              f"{len(files)} scenes, {n_ep} episodes: " + ", ".join(f"{s} ({n})" for s, n in scenes), "",
              "Reference (geodesic to goal after the candidate, metres, mean over episodes):", "",
