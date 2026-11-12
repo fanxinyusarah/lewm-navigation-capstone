@@ -30,6 +30,7 @@
 - 不加 B1 时 4 种表示的比较：[results/stage4/stage4_table.md](results/stage4/stage4_table.md)
 - 逐 epoch 收敛与表示检查（Stage 6，含归一化 MSE）：[results/stage6/stage6_epochs.md](results/stage6/stage6_epochs.md)
 - latent 距离能否当规划代价、多步候选排序（Stage 7，离线）：[results/stage7/README.md](results/stage7/README.md)
+- 模拟器：渲染校准 + 分支排序（4b，Habitat，7 个 val 场景）：[results/sim/README.md](results/sim/README.md)
 - 报告（2026-10-30）：[results/report/LeWM_Nav_report_2026-10-30.pdf](results/report/LeWM_Nav_report_2026-10-30.pdf)
 
 ## 运行
