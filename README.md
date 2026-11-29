@@ -15,6 +15,7 @@ NYU Shanghai Capstone：使用 NavDP / MP3D 导航轨迹训练 LeWorldModel（Le
 | [docs/](docs/) | 实验状态、结果与局限 |
 | [archive/experiment_snapshot/](archive/experiment_snapshot/) | 原始实验脚本、历史版本和完整日志记录 |
 | [nav_lewm/](nav_lewm/) | 当前训练入口所需的共享辅助模块 |
+| [xf/](xf/) | Xinyu Fan 后续实验代码，包括多步预测、步长切换、RGB-D 停止和新场景复测 |
 
 ## 推荐阅读顺序
 
