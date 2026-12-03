@@ -52,8 +52,9 @@ jobs:
           chmod 700 "$work/askpass"
           export GIT_ASKPASS="$work/askpass" GIT_TERMINAL_PROMPT=0 LC_ALL=C
 
-          git -c credential.helper= clone --depth 1 --branch master \
+          git -c credential.helper= clone \
             https://git@git.overleaf.com/6b0fb2ce3e9845b36cff7708 "$work/project"
+          overleaf_branch=$(git -C "$work/project" symbolic-ref --short HEAD)
           python3 .github/scripts/sync_overleaf.py report "$work/project"
           git -C "$work/project" add -A
           if git -C "$work/project" diff --cached --quiet; then
@@ -63,4 +64,4 @@ jobs:
           git -C "$work/project" -c user.name='GitHub Actions' \
             -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m "Sync capstone report from $(git rev-parse --short HEAD)"
-          git -C "$work/project" -c credential.helper= push origin HEAD:master
+          git -C "$work/project" -c credential.helper= push origin "HEAD:refs/heads/$overleaf_branch"
