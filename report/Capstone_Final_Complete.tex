@@ -7,6 +7,9 @@
 \usepackage{graphicx}
 \graphicspath{{Graphics/}}
 \usepackage{booktabs,tabularx,array}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
 \usepackage{caption}
 \usepackage{cite}
 \usepackage{placeins}
@@ -21,6 +24,7 @@
 \renewcommand{\refname}{Bibliography}
 
 \begin{document}
+\hypersetup{pageanchor=false}
 \begin{titlepage}
 \centering
 \vspace*{9mm}
@@ -41,6 +45,7 @@
 \end{titlepage}
 
 \pagenumbering{roman}
+\hypersetup{pageanchor=true}
 \section*{Preface}
 \addcontentsline{toc}{section}{Preface}
 This report presents the capstone study of latent world models for indoor visual navigation. It follows the system from the representation of recorded motion through the controlled evaluation of a navigation agent in Habitat. The analysis connects three measurements that guide different decisions in an embodied system: how accurately a model predicts, how effectively a planner selects a move, and whether the complete controller reaches the target and stops.
@@ -52,7 +57,7 @@ We thank our supervisor, Li Guo, for guiding the experimental design and encoura
 \clearpage
 \section*{Abstract}
 \addcontentsline{toc}{section}{Abstract}
-We evaluate LeWorldModel in Habitat to determine when visual representations and action-conditioned predictions help image-goal navigation. In two paired scene evaluations, appending frozen LeWorldModel image embeddings to a DINOv2 policy did not yield a consistent improvement in the primary 0.5 m arrival metric. In a separate receding-horizon controller, four-step rollout training reduced eight-step prediction error without consistently improving arrival, while replacing predicted endpoints with actual simulator images substantially improved a diagnostic of action selection. Across four scenes and 400 paired tasks, the same RGB-D stopping rule yielded 64, 79, and 84 correct stops for original, always-short, and image-triggered strides, respectively. The additional correct-stop gain of visual switching over always-short execution had a fixed-scene interval that included zero. The majority of remaining failures occurred before the controller entered the 12 cm goal radius.
+Action-conditioned world models can predict future visual features, but lower prediction error need not yield better navigation decisions. We evaluate this gap in Habitat through feature augmentation, matched training ablations, candidate-endpoint diagnostics, and paired stride-and-stopping comparisons. Adding frozen LeWorldModel features to a DINOv2 policy gave no consistent arrival benefit, while four-step supervision reduced eight-step normalized error from 0.670 to 0.604 without consistently improving closed-loop arrival. Replacing predicted candidate endpoints with rendered observations substantially improved arrival in a privileged diagnostic. Across 400 paired tasks in four fixed validation scenes with one frozen checkpoint and a shared RGB-D stopping rule, original, always-short, and image-triggered strides achieved correct-stop rates of 16.0\%, 19.75\%, and 21.0\%, respectively; the image-triggered advantage over always-short execution remained uncertain (+1.25 percentage points, 95\% interval [$-2.50$, $5.00$]). Most remaining failures never reached the 12 cm goal radius, motivating improvements to action-relevant prediction and goal approach within this short-range setting.
 
 \noindent\textbf{Keywords.} Image-goal navigation, latent world models, action conditioning, model predictive control, Habitat, RGB-D.
 
@@ -73,7 +78,7 @@ The project asks four questions. First, does adding a frozen LeWorldModel image 
 
 We expect that inverse-dynamics supervision will increase sensitivity to actions and that longer rollout supervision will help further into a prediction horizon. Whether either intervention improves the ranking of candidate actions is an empirical question. We also expect shorter movements to help some near-goal decisions when the success radius is smaller than the ordinary stride. Short strides reduce nominal coverage under a fixed move budget, so shortening only when visual evidence indicates proximity could offer a trade-off. Testing the visual trigger against a controller that always takes short strides is needed to assess that trade-off directly.
 
-The principal contribution is a controlled study of how an action-conditioned predictor behaves when moved from offline clips into a closed-loop controller. We describe the conversion of relative motion and the calibration of the simulator, evaluate multi-step prediction and action-dependent decisions, and use actual simulator endpoint images to diagnose the prediction-to-planning gap. We then evaluate identical task pairs under fixed and image-triggered strides with the same RGB-D stopping rule. The order of the experiments matters. It allows a navigation gain from changing execution to be attributed to the stride policy under a fixed checkpoint, while leaving separate the question of how much the world model contributes compared with a controller without learned dynamics. We also directly test the original feature-augmentation hypothesis using a matched DINOv2 action policy.
+The principal contribution is a controlled study of how an action-conditioned predictor behaves when moved from offline clips into a closed-loop controller. We describe the conversion of relative motion and the calibration of the simulator, evaluate multi-step prediction and action-dependent decisions, and use actual simulator endpoint images to diagnose the prediction-to-planning gap. We then compare original, always-short, and image-triggered execution on identical tasks with the same RGB-D stopping rule. Together these controls distinguish changes in prediction, movement resolution, and arrival recognition. The direct feature-augmentation experiment separately tests whether an existing DINOv2 policy benefits from the learned image encoding. These are adaptations and empirical findings built on LeWM, inverse dynamics, receding-horizon control, and geometric pose estimation; the study does not introduce those underlying methods.
 
 \FloatBarrier
 \section{Related Work}
@@ -93,6 +98,8 @@ The NavDP work generates and evaluates candidate navigation trajectories using a
 Habitat provides configurable sensors and access to reconstructed indoor environments \cite{habitat}. Matterport3D provides building-scale scans with registered RGB-D data and camera poses \cite{matterport}. We use the two resources to construct short tasks with a reachable image goal and to record exact simulator distances for evaluation. The generated tasks use fixed movement and distance definitions, so their percentages are specific to this protocol. An image-goal benchmark with different start distances, geodesic scoring, goal views, or actions would require its own evaluation.
 
 Last-Mile Embodied Visual Navigation separates exploration from local goal approach and uses geometric correspondence to support the latter \cite{sling}. It motivates treating the last few moves as a special part of the task. Our experiments focus on short routes and test changes to step size and a local stopping signal. The RGB-D stopping estimator uses image features and perspective-n-point pose recovery \cite{sift,epnp}. It supplies information about local range when the views overlap. Approaching a goal from behind an obstacle or from an unrelated view remains a distinct planning problem, since feature matches cannot be assumed to be available.
+
+These approaches address different parts of navigation. Feature augmentation supplies additional descriptions of observations already available to an action policy. A dynamics predictor instead scores hypothetical future observations before execution. Local geometric matching estimates arrival from the current and goal views when sufficient correspondences exist. Our experiments evaluate these roles separately, which allows a failure of feature fusion, a prediction-to-planning gap, and a benefit from more precise execution to coexist without implying contradictory conclusions about a single component.
 
 \FloatBarrier
 \section{Solution}
@@ -123,11 +130,9 @@ At inference time we retain the three most recent images and their two realized 
 \FloatBarrier
 \subsection{Prediction objectives and controls}
 
-The base LeWM objective has a prediction term and a regularization term. We represent the observation at time t by z(t), the encoder output for the RGB frame. The first term averages the squared difference between a predicted embedding and the embedding of the corresponding future image. SIGReg encourages a nondegenerate latent distribution \cite{lewm}. In the B1 variant, an inverse-dynamics head takes a pair of consecutive embeddings and predicts the relative action between the frames. For the continuous action representation the inverse head uses mean squared error in normalized action coordinates. This provides an additional training signal for retaining visual changes useful for identifying motion. The forward planner at evaluation still uses the encoder and dynamics predictor. It does not use the inverse head as an action policy.
+\input{Capstone_Model_Definition}
 
-The compared B1 training conditions share one-step prediction, SIGReg, and inverse-dynamics terms. The total loss adds the prediction MSE, SIGReg with weight 0.09, inverse-dynamics MSE with weight 1.0, and an auxiliary rollout loss with weight 0.1 when enabled. For the control arm the final weight is zero. In the two-step condition, we first predict the next latent, feed that prediction back into the history, and penalize the error at step two. In the four-step condition, we repeat that process and average the auxiliary errors at steps two through four. The true intermediate future latents supply targets when needed. They are not inserted in place of predicted intermediates in the recursive input. This makes the auxiliary objective sensitive to prediction errors that the model itself would encounter in later rollout steps.
-
-The matched rollout study covers three training seeds per condition, 10,000 optimizer updates per run, and training batches of 32. We keep the data and action representation constant across conditions so that a change in the auxiliary term can be examined at a fixed update budget. This is a comparison at a common stopping point in training. It does not establish that the three objectives converge to the same extent or that the tested budget is optimal. The reported navigation experiments for the movement and stopping intervention use one frozen checkpoint from the ordinary B1 arm. The three-seed results from the separate prediction experiments do not constitute three independently trained navigation replicas for that intervention.
+The matched rollout study covers seeds 3072, 1, and 2 for each condition, 10,000 optimizer updates per run, and training batches of 32. We keep the data and action representation constant across conditions so that a change in the auxiliary term can be examined at a fixed update budget. This is a comparison at a common stopping point in training, without assuming that the three objectives have converged equally. The movement and stopping intervention uses one frozen epoch-ten ordinary-B1 checkpoint, seed 3072, from this study. Its results therefore describe one trained navigation model, whereas the separate prediction and rollout-training comparisons average three independently trained models per condition.
 
 Prediction evaluation includes both mean squared error and two complementary controls. In normalized MSE, the squared error at a given horizon is divided by the mean per-dimension variance of the corresponding target embeddings. This accounts for gross changes in embedding scale. A copy-last model repeats the final observed embedding as its future prediction and gives a within-representation reference for a static-scene guess. An action-shuffle test keeps the observation history and replaces the aligned future actions with mismatched ones. A larger resulting error indicates that the predictor reacts to action input, although the direction of its response and the quality of candidate ranking still need to be assessed.
 
@@ -157,6 +162,13 @@ Figure~\ref{fig:calibration} shows same-pose appearance differences before and a
 The motion interface applies a signed turn and then a forward displacement. A separate motion check over 100 randomized headings per scene found median yaw values at the requested values of minus 10, zero, and plus 10 degrees. Under commands for 0.2 m, some actual moves were shortened by the navigation mesh. Depending on the condition, 7\% to 11\% fell below 0.18 m. A shortened motion can result from the geometry of the traversable area and is not automatically proof that the model selected a collision. We report the physical consequences of those constraints separately from prediction quality.
 
 At each decision the planner enumerates six base commands formed by crossing distances of 0.25 m and 0.30 m with yaw changes of minus 10, zero, and plus 10 degrees. It considers 36 four-step candidates made by repeating an ordered pair of base commands. The planner embeds the goal image once and scores the endpoint of each candidate using the mean squared distance from the predicted latent to that goal encoding. It executes the candidate's first command and scores new candidates at the next observation. This finite library supports matched replay and candidate diagnostics. It restricts exploration to a small set of repeated patterns and does not search an arbitrary continuous trajectory.
+
+Writing a candidate as $U=(u_t,u_{t+1},u_{t+2},u_{t+3})$ and the goal encoding as $z_g=E_\theta(o_g)$, the implemented cost is
+\begin{equation}
+J(U)=\frac{1}{d}\left\|\hat z_{t+4}(U)-z_g\right\|_2^2.
+\label{eq:planning-cost}
+\end{equation}
+The predicted endpoint uses the recursively updated latent history. This feature-space cost has no distance units; physical distance is measured separately by the evaluator. Historical CEM results in the appendix use a different candidate search and cosine cost.
 
 \FloatBarrier
 \subsection{Stride policies and depth based stopping}
@@ -197,6 +209,7 @@ We train the two policy variants for 15 epochs on the same 18,000 image pairs an
 \FloatBarrier
 \section{Results and Discussion}
 
+\input{Capstone_Protocol_Overview}
 
 \subsection{Direct feature augmentation}
 Across the three policy seeds, offline action classification accuracy changed from 50.30\% for DINOv2 to 50.45\% with the added LeWorldModel features. Mean class recall changed from 32.78\% to 35.56\%, and turn classification accuracy changed from 58.76\% to 60.15\%. These changes describe how well the action head predicts the recorded command class in offline image pairs.
@@ -265,27 +278,45 @@ XYSC & B1 & 0.614 & 0.754 & 100.9\% & 32.4\%\\
 \end{tabularx}
 \end{table}
 
-The earlier seven-scene CEM-MPC study reported geodesic arrival and latent-based stopping separately \cite{fengsim}. At 1--2 m, B1 reached within 0.5 m in 57.9\% of episodes, versus 41.7\% for the base model and 27.9\% for random actions. B1's autonomous correct-stop rate was 24.8\%. Appendix~\ref{sec:additional} reports the full distance-bin and candidate-ranking results for that protocol.
+The earlier seven-scene CEM-MPC study reported geodesic arrival and latent-based stopping separately \cite{fengsim}. At 1--2 m, B1 reached within 0.5 m in 57.9\% of episodes, versus 41.7\% for the base model and 27.9\% for random actions. B1's first-trigger correct-stop score was 24.8\%. Appendix~\ref{sec:additional} reports the full distance-bin and candidate-ranking results for that historical protocol.
+
+The later XYT prediction summaries draw on three distinct checkpoint cohorts (Table~\ref{tab:prediction-cohorts}). Their ordinary-B1 controls were trained in separate runs. The first two NMSE evaluations use the same deterministic 1,024-window sampling procedure; the later three-arm study uses 20,000 windows. The archived launch and summary scripts identify these cohorts~\cite{code}. Different reported ordinary-B1 values therefore should not be interpreted as repeated measurements of one checkpoint on one evaluation set.
+
+\begin{table}[!htbp]
+\centering
+\singlespacing
+\caption{Checkpoint cohorts for the XYT NMSE summaries. Epoch labels belong to each launch recipe; the terminal checkpoints have 10,000 optimizer updates. Window counts are per checkpoint.}
+\label{tab:prediction-cohorts}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}Xr}
+\toprule
+Cohort & Models and checkpoints & Windows\\
+\midrule
+A: base versus B1 & Two objectives, three seeds each; epoch 100 & 1,024\\
+B: checkpoint audit & Earlier control and two-step arms, three seeds each; epochs 1, 3, 6, 10 & 1,024\\
+C: rollout objectives & Later control, two-step, and four-step arms, three seeds each; epoch 10 & 20,000\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 An action-shuffle audit compared the B1 and base models after 10,000 updates, using 3,200 validation clips per run and three matched seeds. With the baseline, replacing the paired actions increased one-step error by 4.1\% to 5.2\% across seeds. With B1, the increase ranged from 113.6\% to 146.1\%. This is a within-model perturbation result. It shows that the B1 predictor is more sensitive to whether the action input is aligned. It does not reveal by itself whether that sensitivity improves action selection.
 
-The independently trained B1 and base models illustrate why a single loss is insufficient for comparing representations. On the matched 1,024-window validation set, mean normalized one-step error across three seeds was 0.0731 with B1 and 0.0363 for the base model. At horizon eight those values were 0.6813 and 0.5307. Yet the B1 prediction error was smaller relative to its own copy-last error. At horizon one the model-to-copy ratios were 0.5376 for B1 and 0.8069 for the base model, and at horizon eight they were 0.8251 and 0.9529. The relative result indicates that the learned predictor recovers more of the changes present in its representation than a static guess does. The higher normalized error means B1 does not uniformly improve prediction error across the learned spaces.
+The independently trained B1 and base models in cohort A illustrate why a single loss is insufficient for comparing representations. On the matched 1,024-window validation set, mean normalized one-step error across three seeds was 0.0731 with B1 and 0.0363 for the base model. At horizon eight those values were 0.6813 and 0.5307. Yet the B1 prediction error was smaller relative to its own copy-last error. At horizon one the model-to-copy ratios were 0.5376 for B1 and 0.8069 for the base model, and at horizon eight they were 0.8251 and 0.9529. The relative result indicates that the learned predictor recovers more of the changes present in its representation than a static guess does. The higher normalized error means B1 does not uniformly improve prediction error across the learned spaces.
 
-A fixed-window checkpoint audit further clarifies the rising validation loss observed during training. Between 3,000 and 10,000 updates, the standard B1 arm's one-step raw MSE increased from 0.0352 to 0.0636 on the same 1,024 validation windows. Mean target variance also increased, from 0.7786 to 0.8988, while normalized MSE rose from 0.0453 to 0.0708. During the same period, copy-last MSE increased from 0.0373 to 0.1201 and the model-to-copy ratio dropped from 0.9444 to 0.5295. Changing representation scale explains part of the raw increase, while the normalized increase indicates a change beyond scale. The results do not isolate overfitting, and the raw prediction curve alone is insufficient to establish convergence.
+A fixed-window checkpoint audit of cohort B further clarifies the rising validation loss observed during training. Between 3,000 and 10,000 updates, its ordinary-B1 control's one-step raw MSE increased from 0.0352 to 0.0636 on the same 1,024 validation windows. Mean target variance also increased, from 0.7786 to 0.8988, while normalized MSE rose from 0.0453 to 0.0708. During the same period, copy-last MSE increased from 0.0373 to 0.1201 and the model-to-copy ratio dropped from 0.9444 to 0.5295. Changing representation scale explains part of the raw increase, while the normalized increase indicates a change beyond scale. The results do not isolate overfitting, and the raw prediction curve alone is insufficient to establish convergence.
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.98\linewidth]{capstone_fig_2.png}
-\caption{One-step prediction evaluated on a common set of 1,024 validation windows. The left panel shows raw MSE. The right panel shows MSE relative to copying the last latent. Lines are means across three matched seeds.}
+\caption{Checkpoint reevaluation for cohort B at 1,000, 3,000, 6,000, and 10,000 updates on 1,024 fixed validation windows. The left panel shows raw one-step MSE; the right shows MSE relative to copying the last latent. Lines connect three-seed means at the selected checkpoints. Full logged training curves appear in Figure~\ref{fig:fullloss}.}
 \label{fig:cap2}
 \end{figure}
 
-The matched multi-step study explores whether applying a recursive loss improves longer-horizon prediction. The four-step objective lowered eight-step normalized MSE from 0.670 to 0.604, and the two-step objective produced an intermediate value of 0.639. The four-step objective's one-step error was 0.0792 compared with 0.0737 for the ordinary B1 control. The differences are small at the shortest horizons and grow at longer horizons, as Figure~\ref{fig:cap3} shows. This pattern fits the design of the added supervision, which places greater weight on latent states produced by the model's own preceding predictions.
+The matched three-arm study, cohort C, explores whether applying a recursive loss improves longer-horizon prediction. On 20,000 validation windows per checkpoint, the four-step objective lowered eight-step normalized MSE from 0.670 to 0.604, and the two-step objective produced an intermediate value of 0.639. The four-step objective's one-step error was 0.0792 compared with 0.0737 for this cohort's ordinary-B1 control. The differences are small at the shortest horizons and grow at longer horizons, as Figure~\ref{fig:cap3} shows. This pattern fits the design of the added supervision, which places greater weight on latent states produced by the model's own preceding predictions.
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.98\linewidth]{capstone_fig_3.png}
-\caption{Normalized prediction MSE by rollout horizon. Values are means over three matched training seeds per objective at 10,000 updates.}
+\caption{Normalized prediction MSE by rollout horizon in cohort C. Each checkpoint is evaluated on 20,000 validation windows; values are means over three matched training seeds per objective at 10,000 updates.}
 \label{fig:cap3}
 \end{figure}
 
@@ -332,102 +363,22 @@ jtcx & Simulator distance & 77.5\% & 100.0\% & 0.081\\
 \end{table}
 
 \FloatBarrier
-\subsection{Paired navigation and correct stopping}
-
-In the first two scenes image-triggered short strides increased correct stops from 32 to 45 across 200 tasks, from 16.0\% to 22.5\%. When the same procedure was applied in the two replication scenes, correct stops increased from 32 to 39, from 16.0\% to 19.5\%. The changes were positive in both replication scenes, and their individual intervals reached zero. Table~\ref{tab:stride1} gives the count and interval for each scene. Across the 400 tasks, the observed change was five percentage points, with a fixed-scene bootstrap interval of 2.75 to 7.50 points. Across just the two replication scenes, the corresponding change was 3.5 points with an interval of 1.0 to 6.5 points. The false-stop count rose from four to five at the primary threshold.
-
-\begin{table}[!htbp]
-\centering
-\caption{Paired correct and false STOP counts with original \(\to\) image-triggered strides at the 12 cm estimate threshold.}
-\label{tab:stride1}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccc}
-\toprule
-\textbf{Scene (tasks)} & \textbf{Correct stops} & \textbf{False stops} & \textbf{\shortstack{Correct-stop change\\95\% interval}}\\
-\midrule
-JF19kD82Mey (100) & 16 \(\to\) 23 & 0 \(\to\) 0 & +7 pp [2, 12]\\
-jtcxE69GiFV (100) & 16 \(\to\) 22 & 4 \(\to\) 4 & +6 pp [1, 12]\\
-Z6MFQCViBuw (100) & 9 \(\to\) 14 & 0 \(\to\) 0 & +5 pp [0, 10]\\
-sKLMLpTHeUy (100) & 23 \(\to\) 25 & 0 \(\to\) 1 & +2 pp [0, 5]\\
-Total (400) & 64 \(\to\) 84 & 4 \(\to\) 5 & +5 pp [2.75, 7.50]\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=0.98\linewidth]{capstone_fig_4.png}
-\caption{Original, always-short, and image-triggered stride policies. Each bar is the correct-stop rate on 100 shared tasks with the 12 cm RGB-D estimate threshold.}
-\label{fig:cap4}
-\end{figure}
-
-Arrival at any point on the full motion trace increased from 82 to 106 tasks. That difference is measured without truncating the trace at a potentially premature STOP and describes greater access to the success radius under the shorter strides. Of the 106 reachable visual-stride routes, 84 were correctly stopped. Thus the movement policy and stop signal contribute different parts of the measured result. An evaluation that forces the simulator to stop as soon as the robot enters the goal radius would instead report all 106 arrivals as successes.
-
-At the same move budget the three stride protocols cover different nominal distances. Twenty uninterrupted short commands sum to 2.0-2.4 m, while twenty uninterrupted original commands sum to 5.0-6.0 m. Turning, motion constraints, and the path shape all affect what part of that distance is useful. Matching movement counts tests the policies under the same number of decisions and replans.
-
-A narrower estimated-range threshold changed the operating point. At 8.93 cm across four scenes the fixed policy produced 44 correct and one false STOP, while the visual-stride policy produced 70 correct and one false STOP. This threshold was set on training scenes, and the true goal radius remained 12 cm. The higher observed relative gain at this threshold should be read alongside its lower absolute correct-stop count for both policies. It shows the value of presenting correct and false stops together when a system must choose when to terminate.
-
-\FloatBarrier
-\subsubsection{Always-short stride control}
-
-We apply the 0.4 distance scale from the first movement and keep candidate scoring, goal images, RGB-D STOP, and the 20-move budget unchanged. Always-short execution produced 79 correct stops across 400 task pairs, compared with 84 for image-triggered strides. Image-triggered execution produced 5 more correct stops in this sample. The contrast isolates the timing of the stride change under the fixed move budget, with the simulator and scoring rule held constant.
-
-\begin{table}[!htbp]
-\centering
-\caption{Correct and false first STOP counts for all three stride policies. Each scene has 100 paired tasks.}
-\label{tab:stride2}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccc}
-\toprule
-\textbf{Scene} & \textbf{Fixed original} & \textbf{Always short} & \textbf{Image triggered}\\
-\midrule
-JF19kD82Mey & 16 / 0 & 24 / 0 & 23 / 0\\
-jtcxE69GiFV & 16 / 4 & 22 / 1 & 22 / 4\\
-Z6MFQCViBuw & 9 / 0 & 11 / 0 & 14 / 0\\
-sKLMLpTHeUy & 23 / 0 & 22 / 1 & 25 / 1\\
-Total (400) & 64 / 4 & 79 / 2 & 84 / 5\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-On the full motion traces, the always-short policy entered the goal radius in 92 tasks and the image-triggered policy in 106. The first-STOP evaluation recorded 2 false stops with always-short execution and 5 with image-triggered execution. The two comparisons capture different outcomes because arrival alone is insufficient to guarantee a correct stop.
-
-Paired changes for image-triggered minus always-short correct stops were JF19kD82Mey -1 pp [-10, 7], jtcxE69GiFV +0 pp [-7, 7], Z6MFQCViBuw +3 pp [-3, 9], and sKLMLpTHeUy +3 pp [-5, 11]. The pooled change was +1.25 percentage points with a fixed-scene interval of -2.50 to 5.00 points. Intervals are conditional on one frozen checkpoint and on the sampled tasks.
-
-The 8.93 cm estimated-range threshold yielded 65 correct stops and 1 false stop for always-short execution across the same 400 tasks. The true goal radius remained 12 cm.
-
-On the first two scenes the stop signal can be evaluated on identical full motion traces. Table~\ref{tab:stopsignal} gives the simulator-distance reference and the observed trade-off between correct stops and false stops when applying the RGB-D thresholds.
-
-\begin{table}[!htbp]
-\centering
-\caption{Stopping-rule comparison on 100 shared image-triggered motion traces per scene. The success radius is 12 cm for every rule.}
-\label{tab:stopsignal}
-\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xccc}
-\toprule
-Scene & Stop signal & Correct & False & No STOP\\
-\midrule
-JF19kD82Mey & Latent similarity & 1 & 0 & 99\\
-JF19kD82Mey & RGB-D, 12 cm & 23 & 0 & 77\\
-JF19kD82Mey & RGB-D, 8.93 cm & 20 & 0 & 80\\
-JF19kD82Mey & True distance & 24 & 0 & 76\\
-jtcxE69GiFV & Latent similarity & 6 & 0 & 94\\
-jtcxE69GiFV & RGB-D, 12 cm & 22 & 4 & 74\\
-jtcxE69GiFV & RGB-D, 8.93 cm & 19 & 1 & 80\\
-jtcxE69GiFV & True distance & 32 & 0 & 68\\
-\bottomrule
-\end{tabularx}
-\end{table}
+\input{Capstone_Stride_Results}
 
 \FloatBarrier
 \subsection{Inspection of remaining failures}
 
 Under image-triggered stride at the primary threshold, 316 tasks failed. In 294 of them, the full 20-move trace never entered the success radius. In 20 tasks the trace entered the radius but pose estimation never accepted a match at an in-range observation. The remaining two issued a premature STOP before a later in-range estimate would have been available. These categories assign each failed task once. They distinguish the limits of the local stop detector from the larger number of failures occurring before it had a plausible opportunity to stop.
 
+The final category counts only false first STOPs followed by a later valid stopping opportunity on the diagnostic continuation. It is a subset of the five false first STOPs in Table~\ref{tab:stride1}, rather than another estimate of that same outcome. First-STOP correctness and full-trace failure attribution classify tasks on different criteria.
+
 \begin{table}[!htbp]
 \centering
-\caption{Outcome for every image-triggered task at the 12 cm primary threshold. Arrival categories use the full 20-move trace.}
+\caption{Outcome for every image-triggered task at the 12 cm primary threshold. Failure categories use the full 20-move diagnostic trace. The last column requires a valid stopping opportunity after the false STOP; it does not count every false STOP.}
 \label{tab:failure}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xcccc}
 \toprule
-Scene & Correct stop & \shortstack{Never in\\radius} & \shortstack{In radius, no\\accepted pose} & \shortstack{Premature\\stop}\\
+Scene & Correct stop & \shortstack{Never in\\radius} & \shortstack{In radius, no\\accepted pose} & \shortstack{False stop, then\\valid opportunity}\\
 \midrule
 JF19kD82Mey & 23 & 76 & 1 & 0\\
 jtcxE69GiFV & 22 & 68 & 9 & 1\\
@@ -475,21 +426,23 @@ Several constraints guide interpretation. The goals are reachable by constructio
 
 Repeated task pairing removes differences in starts and goals from policy comparisons, but does not remove variation in model initialization or the chance sensitivity of the calibration threshold. Replication across training seeds would require repeating the calibration using only their allowed training scenes. The observed benefit might change if the candidate library, move budget, or start-distance distribution changes. In particular, allowing extra moves could make the distance coverage of an always-short controller less restrictive, and increasing the initial distance could make its short stride more costly. These trade-offs should be reported as part of the controller definition.
 
+The stride study also separates the actions scored from the actions executed: after shortening, the predictor still evaluates the original candidate library while the executor scales the selected displacement by 0.4. It therefore evaluates an intervention on execution resolution under a fixed scoring procedure. Recomputing candidate predictions for the actual shorter commands would be a separate control, and could change the ordering of candidates as well as the realized motion.
+
 For a direct test of the world model's added value, a useful experiment would match the RGB-D stop signal and controller budget while comparing a goal-directed policy with and without the learned endpoint scorer. For improving the current system, the failure breakdown puts the largest opportunity before the STOP decision. A wider set of feasible controls, an obstacle-aware cost, or a longer-range subgoal mechanism can be tested by measuring their effects on approach trajectories as well as correct stops. Longer training is a meaningful intervention only when accompanied by fixed-window prediction checks and an unchanged navigation evaluation.
 
+\subsection{What we would change if starting again}
+We would define the success radius, termination rule, sampling unit, and movement budget before collecting the main result tables. We would archive resolved configurations, checkpoint identities, scene manifests, and per-task traces together, and use fixed-window reevaluation from the first training run. The actual-endpoint diagnostic and always-short control would be early experiments: each isolates a mechanism that aggregate prediction loss or a single controller comparison can obscure. This would make it easier to compare hypotheses within a stable protocol and to direct additional computation toward a specific unresolved failure.
 
 \subsection{Reproducibility}
-The complete experiment source and entry points are available in the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone}{LeWM Navigation Capstone repository} \cite{code}. The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/yf}{initial data and action-representation experiments} and the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/xf}{subsequent planning and closed-loop experiments} retain their respective configurations and launch scripts. The latter directory also links the feature-fusion comparison, the always-short evaluation, and the paired scoring script that reproduces the reported first-STOP counts and bootstrap intervals. Reproducing the simulator study requires the Matterport3D assets, the navigation meshes, and the experiment checkpoints in addition to the source. The repository link in the bibliography identifies the exact commit used for this report.
+The experiment source and entry points are available in the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone}{LeWM Navigation Capstone repository} \cite{code}. The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/yf}{initial data and action-representation experiments} and the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/xf}{subsequent planning and closed-loop experiments} retain their respective configurations and launch scripts. The latter directory also links the feature-fusion comparison, the always-short evaluation, and the paired scoring script that reproduces the reported first-STOP counts and bootstrap intervals. Reproducing the simulator study requires the Matterport3D assets, navigation meshes, experiment checkpoints, resolved upstream LeWM model configurations, and numerical output archives in addition to the source. The repository link in the bibliography identifies the experiment-code snapshot used for this report.
 
 
 \FloatBarrier
 \section{Conclusion}
 
-In the direct feature-augmentation experiment, a DINOv2 policy did not show a consistent increase in primary 0.5 m arrival after adding frozen LeWorldModel image features. This capstone studied an action-conditioned latent world model in a calibrated Habitat navigation loop. The training ablations improved long-horizon prediction error under additional rollout supervision but showed no consistent gain in closed-loop arrival. The endpoint-image diagnostic then demonstrated that the planner can make substantially better decisions with improved information about the outcomes of candidate actions. These two results distinguish the quality of averaged predictions from the usefulness of predictions in action selection.
+This capstone connects action-conditioned latent prediction to a calibrated Habitat navigation loop and evaluates the roles of representation, prediction, execution, and stopping. Adding frozen LeWorldModel image features to a DINOv2 policy did not consistently improve primary 0.5 m arrival. Additional rollout supervision reduced long-horizon prediction error without a consistent closed-loop arrival gain. Supplying actual candidate endpoint images substantially improved the diagnostic controller, showing that information useful for action selection remains an important limitation even when average prediction error improves.
 
-The movement and stopping comparison improved correct stopping from 16.0\% to 21.0\% across 400 paired tasks using image-triggered short strides and the same RGB-D rule. The two replication scenes showed smaller gains than the initial two. Most remaining failures occurred before the robot came within 12 cm of the goal. These measurements support a narrow conclusion about a fixed model under calibrated, short-range simulation and identify approach planning as the main source of remaining failures. The protocol and experiment entry points are available in the project repository \cite{code}.
-
-Always-short execution yielded 79 correct stops on the same 400 tasks. The task-level interval for switching versus always-short execution included zero. This control helps distinguish the effect of shortening from the effect of when shortening begins.
+With one frozen model and a shared RGB-D rule, original, always-short, and image-triggered execution correctly stopped on 64, 79, and 84 of 400 paired tasks. Image-triggered execution improved completion over the original stride, while its additional benefit over always-short execution remained uncertain. Most remaining failures never entered the 12 cm goal radius. These findings identify approach planning and action-relevant prediction as priorities for this short-range system. Matched scorer baselines, further model seeds, and a locked test evaluation would clarify its generality; they remain distinct from the completed validation results. The protocol and experiment entry points are available in the project repository~\cite{code}.
 
 \FloatBarrier
 \phantomsection

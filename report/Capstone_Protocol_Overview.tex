@@ -1,0 +1,22 @@
+\subsection{How the experiments answer the research questions}
+The results follow the four questions from the introduction: feature augmentation, action sensitivity, prediction-to-planning transfer, and approach with autonomous stopping. Table~\ref{tab:protocol-overview} identifies the evaluation units and information available to each controller. An environment task reused across model seeds remains one start--goal pair. All navigation results concern development validation scenes; the reserved project test split is not evaluated here.
+
+\begin{table}[!htbp]
+\centering
+\singlespacing
+\caption{Evaluation protocols. Euclidean and geodesic distances, simulator-distance termination, and autonomous first STOP belong to distinct measurements. Offline windows are reported separately in Table~\ref{tab:prediction-cohorts}.}
+\label{tab:protocol-overview}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.20\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}>{\raggedright\arraybackslash}X}
+\toprule
+Study & Paired units / models & Navigation metric and stopping information\\
+\midrule
+Feature augmentation & 2 scenes, 40 tasks each; 3 policy-head seeds per arm & Primary arrival within 0.5 m Euclidean; also 0.12 m. Simulator terminates at the strict radius.\\
+Rollout objectives & 2 scenes, 40 tasks each; 3 world-model seeds per objective & Arrival within 0.12 m Euclidean under simulator-distance stopping.\\
+Endpoint diagnostic & 2 scenes, 40 tasks each; 3 B1 seeds & Arrival within 0.12 / 0.5 m Euclidean. Rendered endpoints and true-distance scoring use simulated candidate outcomes.\\
+Stride and RGB-D STOP & 4 scenes, 100 tasks each; 1 frozen B1 checkpoint & Correct first autonomous STOP requires true Euclidean distance $<0.12$ m. Current RGB-D supplies the stop estimate.\\
+Historical CEM (Appendix) & 7 scenes, 140 tasks per start-distance bin; 3 seeds per learned arm & Arrival at geodesic distance $<0.5$ m; separate first-trigger scoring of the latent stopping rule.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Prediction, branch ranking, and navigation percentages are compared within their own matched protocols. In particular, the historical CEM study and the finite-library controller use different scene assignments, action representations, search procedures, and success radii. Their aggregate percentages describe separate evaluations rather than a chronological improvement curve. Full diagnostic continuations after a hypothetical STOP measure opportunities to arrive, whereas the first-STOP metric measures autonomous completion.

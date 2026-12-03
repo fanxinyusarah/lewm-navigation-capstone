@@ -1,0 +1,63 @@
+Let $o_t$ be an RGB observation, $\tilde a_t\in\mathbb R^3$ its train-normalized XYT displacement, and $d$ the latent dimension. We write
+\begin{equation}
+z_t=E_\theta(o_t),\qquad e_t=A_\phi(\tilde a_t),\qquad
+\hat z_{1:3}^{\mathrm{TF}}=F_\psi(z_{0:2},e_{0:2}).
+\label{eq:model-definition}
+\end{equation}
+Here $E_\theta$ denotes the effective observation encoding returned by the LeWM implementation, including any observation-side transformation; $A_\phi$ embeds an action, and $F_\psi$ denotes the effective temporal prediction path. The history length is three. The superscript TF denotes teacher forcing: the three shifted predictions use actual encoded history, with causal access to the corresponding actions. Figure~\ref{fig:training-definition} separates this path from the auxiliary inverse head and the recursive rollout used for longer-horizon supervision.
+
+\begin{figure}[!htbp]
+\centering
+\singlespacing
+\begin{tikzpicture}[>=Latex,box/.style={draw,rounded corners,align=center,text width=2.8cm,minimum height=1.05cm,font=\small},every edge/.style={draw,->}]
+\node[box] (images) at (0,0) {Actual RGB frames\\$o_0,\ldots,o_6$};
+\node[box] (encoder) at (4,0) {Shared encoder\\$E_\theta$};
+\node[box] (actual) at (8,0) {Actual latents\\$z_0,\ldots,z_6$};
+\node[box] (actions) at (0,-2.4) {Recorded actions\\$e_i=A_\phi(\tilde a_i)$};
+\node[box] (forward) at (4,-2.4) {Action-conditioned\\predictor $F_\psi$};
+\node[box] (predicted) at (8,-2.4) {Predicted latents\\$\hat z^{\mathrm{TF}},\hat z^{\mathrm{AR}}$};
+\node[box,text width=3.3cm] (inverse) at (4,2) {Inverse head\\$G([z_i,z_{i+1}])\to\hat a_i$};
+\draw[->] (images) -- (encoder);
+\draw[->] (encoder) -- (actual);
+\draw[->] (actions) -- (forward);
+\draw[->] (actual.south west) -- node[above,sloped,font=\small] {$z_{0:2}$} (forward.north east);
+\draw[->] (forward) -- (predicted);
+\draw[->] (actual.north) |- (inverse.east);
+\node[font=\small,align=left,anchor=west] at (8.15,1.25) {adjacent\\pairs};
+\draw[<->,dashed] (actual.south) -- node[right,font=\small,align=left] {prediction /\\rollout MSE} (predicted.north);
+\draw[->] (predicted.south) -- ++(0,-0.7) -| node[pos=0.25,below,font=\small] {recursive prediction feedback} (forward.south);
+\end{tikzpicture}
+\caption{Training roles in the seven-frame rollout study. Initial prediction uses only the actual history $z_{0:2}$. Recorded actions condition forward prediction and supervise the inverse head. The dashed comparison marks latent prediction losses. Recursive supervision feeds predicted features into later predictor calls. SIGReg acts on actual encoded observations.}
+\label{fig:training-definition}
+\end{figure}
+
+For batch size $B$ and history length $h=3$, the one-step loss averages the three predicted positions and all latent components:
+\begin{equation}
+\mathcal L_{\mathrm{pred}}=\frac{1}{Bhd}
+\sum_{b=1}^{B}\sum_{i=0}^{h-1}
+\left\|\hat z^{\mathrm{TF}}_{b,i+1}-z_{b,i+1}\right\|_2^2.
+\label{eq:prediction-loss}
+\end{equation}
+SIGReg encourages a nondegenerate encoded distribution~\cite{lewm}. B1 adds an inverse-dynamics head $G$, a $2d$--512--512--3 multilayer perceptron with GELU hidden activations. It predicts the normalized recorded action from two adjacent actual image embeddings:
+\begin{equation}
+\mathcal L_{\mathrm{inv}}=\frac{1}{3Bh}
+\sum_{b=1}^{B}\sum_{i=0}^{h-1}
+\left\|G([z_{b,i},z_{b,i+1}])-\tilde a_{b,i}\right\|_2^2.
+\label{eq:inverse-loss}
+\end{equation}
+This term supplies a direct training signal to the observation representation and inverse head. It does not take predicted future latents as input. Navigation uses the encoder and forward predictor in evaluation mode; the inverse head does not select actions.
+
+For recursive prediction, the initial history is $z_0,z_1,z_2$. Each predictor call drops the oldest history feature and appends its prediction, accompanied by the aligned recorded actions. Actual future features remain targets. If $k$ counts steps beyond this initial history, the auxiliary loss is
+\begin{equation}
+\mathcal L_{\mathrm{roll}}=\frac{1}{|\mathcal K|Bd}
+\sum_{k\in\mathcal K}\sum_{b=1}^{B}
+\left\|\hat z^{\mathrm{AR}}_{b,h+k-1}-z_{b,h+k-1}\right\|_2^2,
+\label{eq:rollout-loss}
+\end{equation}
+where $\mathcal K=\{2\}$ for two-step supervision and $\{2,3,4\}$ for four-step supervision. The reported objective is
+\begin{equation}
+\mathcal L=\mathcal L_{\mathrm{pred}}+0.09\mathcal L_{\mathrm{SIGReg}}
++1.0\mathcal L_{\mathrm{inv}}+\lambda_{\mathrm{roll}}\mathcal L_{\mathrm{roll}}.
+\label{eq:total-loss}
+\end{equation}
+Ordinary B1 sets $\lambda_{\mathrm{roll}}=0$; both recursive conditions use 0.1. The seven-frame implementation applies inverse supervision to the first three transitions and SIGReg to the first five actual latents, preserving those components of the earlier five-frame setup. Later observations provide the additional rollout targets. The training wrapper jointly optimizes the world model and inverse head and passes encoded targets and recursively predicted features without detaching them~\cite{code}.
