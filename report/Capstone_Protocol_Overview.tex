@@ -13,6 +13,8 @@ Study & Paired units / models & Navigation metric and stopping information\\
 Feature augmentation & 2 scenes, 40 tasks each; 3 policy-head seeds per arm & Primary arrival within 0.5 m Euclidean; also 0.12 m. Simulator terminates at the strict radius.\\
 Rollout objectives & 2 scenes, 40 tasks each; 3 world-model seeds per objective & Arrival within 0.12 m Euclidean under simulator-distance stopping.\\
 Endpoint diagnostic & 2 scenes, 40 tasks each; 3 B1 seeds & Arrival within 0.12 / 0.5 m Euclidean. Rendered endpoints and true-distance scoring use simulated candidate outcomes.\\
+XYSC actual-stop audit & 7 scenes, 420 shared starts; 3 frozen B1 seeds; 1,260 evaluations per mode & First latent trigger terminates. Correct STOP requires geodesic distance $<0.5$ m. Paired diagnostic traces may continue.\\
+XYSC threshold pilot & 2 scenes, 60 shared starts; 3 seeds; 180 evaluations per threshold & Actual first STOP at $1.0\tau$, $0.75\tau$, $0.50\tau$; same 0.5 m geodesic success radius.\\
 Stride and RGB-D STOP & 4 scenes, 100 tasks each; 1 frozen B1 checkpoint & Correct first autonomous STOP requires true Euclidean distance $<0.12$ m. Current RGB-D supplies the stop estimate.\\
 Historical CEM (Appendix) & 7 scenes, 140 tasks per start-distance bin; 3 seeds per learned arm & Arrival at geodesic distance $<0.5$ m; separate first-trigger scoring of the latent stopping rule.\\
 \bottomrule

@@ -43,7 +43,9 @@ A separate team diagnostic used XYSC and a different recipe \cite{fengstage6}. I
 \FloatBarrier
 \subsection{Seven-scene CEM-MPC study}
 
-The team's November 13 study used a separate calibrated Habitat setup and continuous-action CEM-MPC \cite{fengsim}. At each observation it searched three-step sequences with 300 samples and 30 elites over three iterations, scored terminal latents with cosine distance, executed the first action and replanned. The seven validation scenes contained 140 tasks per initial geodesic distance bin and 420 tasks per policy and seed. The simulator scored arrival at geodesic distance below 0.5 m. A separate latent threshold, fitted in a training scene, determined autonomous stopping. Table~\ref{tab:sevenmpc} shows that the B1 arm reached more frequently at every distance bin than the base arm. In the 1--2 m bin, B1 reached 57.9\% but stopped correctly in 24.8\% of episodes. As starting distances increased, both rates fell. The short-range finite-library experiments in the main report use their own scenes, motion primitives and Euclidean success radii.
+This subsection preserves the November 13 evaluation. The later actual-stop audit and paired threshold experiment appear in Sections~\ref{sec:xysc-stop-audit} and~\ref{sec:xysc-stop-threshold}, with their own termination semantics, samples, and evidence records.
+
+The team's November 13 study used a separate calibrated Habitat setup and continuous-action CEM-MPC \cite{fengsim}. At each observation it searched three-step sequences with 300 samples and 30 elites over three iterations, scored terminal latents with cosine distance, executed the first action and replanned. The seven validation scenes contained 140 tasks per initial geodesic distance bin and 420 tasks per policy and seed. The simulator scored arrival at geodesic distance below 0.5 m. A separate latent threshold, fitted in a training scene, supplied the separately scored first-trigger stopping decision. Table~\ref{tab:sevenmpc} shows that the B1 arm reached more frequently at every distance bin than the base arm. In the 1--2 m bin, B1 reached 57.9\% but stopped correctly in 24.8\% of episodes. As starting distances increased, both rates fell. The short-range finite-library experiments in the main report use their own scenes, motion primitives and Euclidean success radii.
 
 \begin{table}[!htbp]
 \centering
@@ -259,6 +261,8 @@ Matched raw losses and checkpoint audit & 23316905, 23677365 & 6 runs; 1,024 win
 Two-step closed-loop score & 23386574--75, 23419365--66 & 100 tasks/scene; 2 scenes\\
 Fixed-state goal score and subgoal & 23386664--65, 23302752, 23302787 & 100 and 20 starts/scene\\
 Offline distance score & 23590756 & 2,000 image pairs; 7 scenes\\
+XYSC actual-stop audit & 23904168 & \shortstack[l]{420 starts; 1,260 model\\evaluations per mode}\\
+XYSC threshold pilot & 24159023 & \shortstack[l]{60 starts; 180 model\\evaluations per threshold}\\
 Direct feature augmentation & 24395419--21 & 40 tasks/scene; 2 scenes\\
 Feature-policy short-stride replay & 24603423, 24603425 & 40 tasks/scene before filtering\\
 Matched four-step training and scoring & 24604090, 24710353--58 & 9 models; 40 tasks/scene\\

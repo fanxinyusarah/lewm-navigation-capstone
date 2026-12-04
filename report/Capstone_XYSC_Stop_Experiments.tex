@@ -1,0 +1,54 @@
+\subsection{Autonomous first-stop audit with XYSC B1}
+\label{sec:xysc-stop-audit}
+
+The historical CEM results motivate a direct audit in which the first stopping trigger actually terminates the episode, including a false stop. The audit collected on 23 November uses the original frozen XYSC B1 epoch-10 models with seeds 3072, 1, and 2~\cite{fengstopaudit}. Seven validation scenes provide 420 shared environmental starts: 140 in each initial geodesic-distance bin. Evaluating all three models gives 420 model episodes per bin and 1,260 per termination mode. A paired diagnostic mode permits continuation after a trigger, giving 2,520 traces in total. Shared starts across seeds are not independent environmental samples.
+
+The controller stops when the cosine distance between the current actual image encoding and the goal encoding is at most the model's original training-calibrated threshold. Correct stopping requires geodesic distance strictly below 0.5 m at that first STOP. CEM uses a three-step horizon, 300 samples, 30 elites, three iterations, and cosine goal cost; the executor uses turn--straight--turn motion. The decision budget is $\lceil 2d_0/0.294\rceil+10$, where $d_0$ is the initial geodesic distance in meters. Episode-specific planner randomness is paired across modes. The original thresholds are approximately 0.07249, 0.08806, and 0.16981 for seeds 3072, 1, and 2, respectively. They were calibrated in JF19kD82Mey under the original XYSC scene split, which differs from the later XYT split. No threshold is selected using these audit outcomes, and no model is retrained.
+
+\begin{table}[!htbp]
+\centering
+\singlespacing
+\caption{Actual autonomous stopping in seven validation scenes. Each row has 420 model evaluations on 140 shared starts. Correct STOP, false STOP, and timeout are exhaustive outcomes; percentages use all 420 evaluations. Ever reached concerns the autonomous trace, and SPL uses actual correct stopping as success.}
+\label{tab:xysc-stop-audit}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xrrrrr}
+\toprule
+\shortstack[l]{Start\\distance} & \shortstack{Correct STOP\\count (rate)} & \shortstack{False STOP\\count (rate)} & \shortstack{Timeout\\count (rate)} & \shortstack{Ever\\reached} & SPL\\
+\midrule
+1--2 m & 109 (26.0\%) & 123 (29.3\%) & 188 (44.8\%) & 35.0\% & 0.2409\\
+2--4 m & 54 (12.9\%) & 111 (26.4\%) & 255 (60.7\%) & 18.8\% & 0.1189\\
+4--8 m & 17 (4.0\%) & 84 (20.0\%) & 319 (76.0\%) & 5.2\% & 0.0373\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:xysc-stop-audit} shows both frequent false stops and a larger timeout burden. In the three distance bins, 150, 232, and 316 evaluations time out without ever reaching the goal radius; another 38, 23, and 3 reach but subsequently time out. The false stops comprise 123, 109, and 82 before any arrival, plus 0, 2, and 2 after reaching and leaving. Preventing false stops alone would therefore leave a substantial approach problem, particularly at 4--8 m.
+
+Correct-stop rates have cross-seed population standard deviations of 3.52, 0.58, and 1.21 percentage points. The archived approximate 95\% intervals from resampling whole scenes are [19.3, 34.8]\%, [8.1, 17.9]\%, and [2.4, 5.7]\%, respectively. These intervals and seed deviations describe different sources of variation; only seven scenes support the scene intervals.
+
+Paired diagnostic continuations reach in 53.1\%, 34.0\%, and 16.2\% of evaluations. Specifically, 76, 64, and 46 autonomous evaluations stop falsely before a later arrival on their paired diagnostic trace. These cases identify trajectories truncated by premature stopping, but do not explain the entire gap between diagnostic arrival and autonomous completion. The old diagnostic evaluator also exits after a fixed continuation beyond arrival: one 2--4 m case exits before a later valid autonomous STOP, producing 53 versus 54 correct first triggers across the two modes. The November 13 first-trigger score of 24.8\% and this audit's 26.0\% belong to separate evaluations; their difference is not a training improvement. Both differ from the later XYT/RGB-D study's 12 cm Euclidean protocol.
+
+\FloatBarrier
+\subsection{Paired stopping-threshold experiment}
+\label{sec:xysc-stop-threshold}
+
+To test whether simply tightening the latent stopping rule improves completion, a development pilot evaluates $1.0\tau$, $0.75\tau$, and $0.50\tau$ for each of the same three frozen models~\cite{fengthreshold}. The two validation scenes, ARNzJeq3xxb and EU6Fwq7SyZv, supply 60 shared starts across the three distance bins. This gives 180 model evaluations per threshold and 540 overall. Within the pilot, starts, models, planner randomness, CEM settings, executor, and budget are matched; only the threshold multiplier changes. Success still requires geodesic distance strictly below 0.5 m at the first actual STOP. This sample set differs from the seven-scene audit, so the comparisons below use the pilot's own paired original-threshold rerun.
+
+\begin{table}[!htbp]
+\centering
+\singlespacing
+\caption{Paired threshold pilot on two development validation scenes. Counts and percentages use all 180 model evaluations per condition, sharing 60 starts across three seeds. Reach does not require stopping at the goal.}
+\label{tab:xysc-stop-threshold}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xrrrrr}
+\toprule
+Threshold & \shortstack{Correct STOP\\count (rate)} & \shortstack{False STOP\\count (rate)} & \shortstack{Timeout\\count (rate)} & \shortstack{Ever\\reached} & SPL\\
+\midrule
+$1.0\tau$ & 30 (16.67\%) & 43 (23.89\%) & 107 (59.44\%) & 20.56\% & 0.1549\\
+$0.75\tau$ & 26 (14.44\%) & 37 (20.56\%) & 117 (65.00\%) & 21.67\% & 0.1349\\
+$0.50\tau$ & 22 (12.22\%) & 28 (15.56\%) & 130 (72.22\%) & 25.00\% & 0.1153\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Tightening the threshold reduces false stopping but also lowers correct stopping and SPL (Table~\ref{tab:xysc-stop-threshold}). At $0.75\tau$, one original false stop becomes a success and five become timeouts, while five original successes become timeouts: a net loss of four successes. At $0.50\tau$, two false stops become successes and thirteen become timeouts, while ten original successes become timeouts: a net loss of eight. All 107 original timeouts remain timeouts under both stricter rules. At half threshold, ever reaching increases from 37 to 45 evaluations, yet reaching and then timing out rises from 6 to 22. More opportunities to arrive do not guarantee recognition of arrival.
+
+Both stricter variants have lower correct-stop rates than the original when aggregated separately by each seed and each scene. This is a descriptive result from two development scenes, not a significance claim or a globally optimal threshold estimate. It supports retaining the original threshold as the comparison baseline, while leaving its reliability unresolved. The stopping score uses actual current and goal observations; predicted future embeddings enter planning. This frozen-model experiment therefore provides no new convergence evidence and cannot assign all failures to the predictor. Further calibration or an independent arrival detector should be evaluated jointly with approach quality and actual autonomous completion.
