@@ -110,7 +110,7 @@ The methods share a preparation step: relative actions are aligned to images, an
 \subsection{Data and action representation}
 
 
-The team first evaluated a navigation data conversion comprising 3,398 trajectories from 68 Matterport3D scenes \cite{fengstage}. It compared local planar translations, translation with a signed yaw angle, translation with sine and cosine heading components, and coarse discrete actions. Strides of four and eight source frames yielded motions of approximately 0.15 m and 0.30 m in those demonstrations. The representation sweep was carried out with its own scene assignment and preprocessing. Values from that sweep and the later calibrated Habitat experiments are reported within their respective protocols.
+The team first evaluated a navigation data conversion comprising 3,398 trajectories from 68 Matterport3D scenes. It compared local planar translations, translation with a signed yaw angle, translation with sine and cosine heading components, and coarse discrete actions. Strides of four and eight source frames yielded motions of approximately 0.15 m and 0.30 m in those demonstrations. The representation sweep was carried out with its own scene assignment and preprocessing. Values from that sweep and the later calibrated Habitat experiments are reported within their respective protocols.
 
 
 Figure~\ref{fig:dataseq} shows the correspondence between successive image observations, the associated body-frame actions, and the top-down path recovered by composing the actions.
@@ -118,7 +118,7 @@ Figure~\ref{fig:dataseq} shows the correspondence between successive image obser
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.98\linewidth]{capstone_data_example.png}
-\caption{Five observations from a stride-eight training trajectory, with local translation and yaw for each transition. The right panel compares the trajectory built by composing the actions with the logged world poses. Reproduced from the team data-conversion study \cite{fengstage}.}
+\caption{Five observations from a stride-eight training trajectory, with local translation and yaw for each transition. The right panel compares the trajectory built by composing the actions with the logged world poses. Example from our initial data-conversion experiments.}
 \label{fig:dataseq}
 \end{figure}
 
@@ -262,12 +262,12 @@ jtcxE69GiFV, 0.12 m & 10.0\% & 14.2\% & +4.2 [-3.3, 11.7]\\
 \subsection{Action sensitivity and longer-horizon prediction}
 
 
-The planner's scores can guide action selection only to the extent that different action inputs lead to meaningful differences in predictions. In the initial stride-eight comparison~\cite{fengstage}, XYT one-step MSE relative to copy-last moved from 0.888 to 0.652 across three seeds after adding B1. The increase in error when shuffling actions rose from 6.4\% to 87.3\%. In the XYSC B1 setting, the one-step ratio was 0.614 and the action-shuffle increase was 100.9\%. Table~\ref{tab:actionreps} reports these effects within each encoding and checkpoint. The later matched runs use their own data conversion and scene split.
+The planner's scores can guide action selection only to the extent that different action inputs lead to meaningful differences in predictions. In our initial stride-eight comparison, XYT one-step MSE relative to copy-last moved from 0.888 to 0.652 across three seeds after adding B1. The increase in error when shuffling actions rose from 6.4\% to 87.3\%. In the XYSC B1 setting, the one-step ratio was 0.614 and the action-shuffle increase was 100.9\%. Table~\ref{tab:actionreps} reports these effects within each encoding and checkpoint. The later matched runs use their own data conversion and scene split.
 
 
 \begin{table}[!htbp]
 \centering
-\caption{Stride-eight representation sweep from the initial team study \cite{fengstage}. Ratios use each checkpoint's copy-last error. Shuffle is the relative error increase after perturbing actions. Top-1 is correct candidate-action identification. Entries are three-seed means.}
+\caption{Stride-eight representation sweep from our initial experiments. Ratios use each checkpoint's copy-last error. Shuffle is the relative error increase after perturbing actions. Top-1 is correct candidate-action identification. Entries are three-seed means.}
 \label{tab:actionreps}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccccc}
 \toprule
@@ -283,7 +283,7 @@ XYSC & B1 & 0.614 & 0.754 & 100.9\% & 32.4\%\\
 \end{tabularx}
 \end{table}
 
-The later XYT prediction summaries draw on three distinct checkpoint cohorts (Table~\ref{tab:prediction-cohorts}). Their ordinary-B1 controls were trained in separate runs. The first two NMSE evaluations use the same deterministic 1,024-window sampling procedure; the later three-arm study uses 20,000 windows. The archived launch and summary scripts identify these cohorts~\cite{code}. Different reported ordinary-B1 values therefore should not be interpreted as repeated measurements of one checkpoint on one evaluation set.
+The later XYT prediction summaries draw on three distinct checkpoint cohorts (Table~\ref{tab:prediction-cohorts}). Their ordinary-B1 controls were trained in separate runs. The first two NMSE evaluations use the same deterministic 1,024-window sampling procedure; the later three-arm study uses 20,000 windows. The archived launch and summary scripts identify these cohorts (Section~\ref{sec:reproducibility}). Different reported ordinary-B1 values therefore should not be interpreted as repeated measurements of one checkpoint on one evaluation set.
 
 \begin{table}[!htbp]
 \centering
@@ -366,7 +366,7 @@ jtcx & Simulator distance & 77.5\% & 100.0\% & 0.081\\
 \end{table}
 
 \FloatBarrier
-Knowing what an action will produce helps the planner rank candidates. The navigation controller must still decide when to stop, using the observation it actually receives. In the earlier seven-scene CEM-MPC study~\cite{fengsim}, 57.9\% of B1 trajectories starting 1--2 m away came within 0.5 m geodesic distance. Arrival rates for the base model and random actions were 41.7\% and 27.9\%, respectively. The B1 first-trigger correct-stop score was 24.8\%. Appendix~\ref{sec:additional} gives the full historical comparison. The actual-termination audit examines how the same class of latent STOP signal affects completed episodes when it is allowed to end the route.
+Knowing what an action will produce helps the planner rank candidates. The navigation controller must still decide when to stop, using the observation it actually receives. In our earlier seven-scene CEM-MPC study, 57.9\% of B1 trajectories starting 1--2 m away came within 0.5 m geodesic distance. Arrival rates for the base model and random actions were 41.7\% and 27.9\%, respectively. The B1 first-trigger correct-stop score was 24.8\%. Appendix~\ref{sec:additional} gives the full historical comparison. The actual-termination audit examines how the same class of latent STOP signal affects completed episodes when it is allowed to end the route.
 
 \input{Capstone_XYSC_Stop_Experiments}
 
@@ -444,9 +444,10 @@ A repeat of the study would set the radius, first-STOP rule, sampling unit, and 
 
 
 \subsection{Reproducibility}
-The XYSC stopping evidence bundle~\cite{fengstopaudit,fengthreshold} includes episode tables, scene/seed/bin summaries, protocol and checkpoint identities, and source hashes. A standard-library Python script recomputes the aggregate rates, SPL, failure categories, and paired threshold transitions used here. The episode rows were also checked against the original raw results when this evidence was archived. The archived scene-bootstrap intervals are retained; the bundle does not replace the external raw trajectories or simulator assets.
+\label{sec:reproducibility}
+The archived XYSC stopping evidence includes episode tables, scene/seed/bin summaries, protocol and checkpoint identities, and source hashes. A standard-library Python script recomputes the aggregate rates, SPL, failure categories, and paired threshold transitions used here. The episode rows were also checked against the original raw results when this evidence was archived. The archive includes the scene-bootstrap intervals. It provides the episode summaries, with separate records for the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/c117ed4f1450104822073f18b7db40571327dac0/docs/evidence/stop-experiments-2026-11-23/autonomous-stop}{first-stop audit (Torch job 23904168)} and the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/c117ed4f1450104822073f18b7db40571327dac0/docs/evidence/stop-experiments-2026-11-23/threshold-pilot}{paired threshold pilot (Torch job 24159023)}.
 
-The experiment source and entry points are available in the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone}{LeWM Navigation Capstone repository} \cite{code}. The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/yf}{initial data and action-representation experiments} and the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/xf}{subsequent planning and closed-loop experiments} retain their respective configurations and launch scripts. The latter directory also links the feature-fusion comparison, the always-short evaluation, and the paired scoring script that reproduces the reported first-STOP counts and bootstrap intervals. Reproducing the simulator study requires the Matterport3D assets, navigation meshes, experiment checkpoints, resolved upstream LeWM model configurations, and numerical output archives in addition to the source. The repository link in the bibliography identifies the experiment-code snapshot used for this report.
+The experiment source and entry points are archived in the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3}{LeWM Navigation Capstone repository at commit de70f93}. The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/yf}{initial data and action-representation experiments} and the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/xf}{subsequent planning and closed-loop experiments} retain their respective configurations and launch scripts. The latter directory also links the feature-fusion comparison, the always-short evaluation, and the paired scoring script that reproduces the reported first-STOP counts and bootstrap intervals. Reproducing the simulator study requires the Matterport3D assets, navigation meshes, experiment checkpoints, resolved upstream LeWM model configurations, and numerical output archives in addition to the source.
 
 
 \FloatBarrier
@@ -456,14 +457,14 @@ We evaluated LeWorldModel first as a source of visual features and then as a pre
 
 Autonomous navigation also depends on whether the robot approaches the goal and whether it recognizes arrival. In the original XYSC audit, correct stopping at a 0.5 m geodesic radius fell from 26.0\% at 1--2 m starts to 12.9\% at 2--4 m and 4.0\% at 4--8 m. The paired threshold pilot reduced false stops at stricter thresholds while correct stopping fell from 16.67\% to 14.44\% and 12.22\%. The additional timeouts explain why changing the trigger alone offered no improvement in completion in that pilot.
 
-In the separate XYT evaluation, one frozen checkpoint and a shared RGB-D rule yielded 64, 79, and 84 correct first STOPs across 400 paired tasks for original, always-short, and image-triggered strides. Shortening when visually triggered improved completion relative to the original stride. Its incremental benefit over taking short steps throughout remains uncertain. Most remaining failures never entered the 12 cm Euclidean goal radius. The measurements therefore point to approach planning and action-relevant prediction as priorities in this setting, alongside a stop decision evaluated on the same routes. The experiment configurations and evidence are indexed in the project repository~\cite{code}.
+In the separate XYT evaluation, one frozen checkpoint and a shared RGB-D rule yielded 64, 79, and 84 correct first STOPs across 400 paired tasks for original, always-short, and image-triggered strides. Shortening when visually triggered improved completion relative to the original stride. Its incremental benefit over taking short steps throughout remains uncertain. Most remaining failures never entered the 12 cm Euclidean goal radius. The measurements therefore point to approach planning and action-relevant prediction as priorities in this setting, alongside a stop decision evaluated on the same routes. Section~\ref{sec:reproducibility} links the experiment configurations and evidence.
 
 
 \FloatBarrier
 \phantomsection
 \addcontentsline{toc}{section}{Bibliography}
 \bibliographystyle{IEEEtran}
-\bibliography{Capstone_Final_References,Capstone_Supplement_References}
+\bibliography{Capstone_Final_References}
 
 \input{Capstone_Additional_Experiments}
 \end{document}

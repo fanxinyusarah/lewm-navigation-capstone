@@ -38,18 +38,18 @@ Two-step B1 & 10 & 0.0627 & 0.1073 & 0.0727 & 0.584 & 102.3\%\\
 \end{tabularx}
 \end{table}
 
-A separate team diagnostic used XYSC and a different recipe \cite{fengstage6}. In its inverse-dynamics condition, from epoch 7 to 10 the logged prediction loss changed from 0.0833 to 0.0812, while the one-step prediction-to-copy ratio changed from 0.6282 to 0.6137 and eight-step normalized MSE changed from 0.9317 to 0.9199. Effective rank changed from 21.34 to 21.82 over those same epochs. These are late-training changes measured in the team's XYSC run. Together with the XYT audit, they show why a comparison of convergence should report the action encoding, training protocol and metric used.
+Our separate XYSC per-epoch diagnostic used a different training recipe. In its inverse-dynamics condition, from epoch 7 to 10 the logged prediction loss changed from 0.0833 to 0.0812, while the one-step prediction-to-copy ratio changed from 0.6282 to 0.6137 and eight-step normalized MSE changed from 0.9317 to 0.9199. Effective rank changed from 21.34 to 21.82 over those same epochs. These are late-training changes measured in the team's XYSC run. Together with the XYT audit, they show why a comparison of convergence should report the action encoding, training protocol and metric used.
 
 \FloatBarrier
 \subsection{Seven-scene CEM-MPC study}
 
 The November 13 evaluation established the historical comparison between B1, base, and random search. Sections~\ref{sec:xysc-stop-audit} and~\ref{sec:xysc-stop-threshold} follow with actual first-STOP and paired threshold results under their respective protocols.
 
-The team's November 13 study used a separate calibrated Habitat setup and continuous-action CEM-MPC \cite{fengsim}. At each observation it searched three-step sequences with 300 samples and 30 elites over three iterations, scored terminal latents with cosine distance, executed the first action and replanned. The seven validation scenes contained 140 tasks per initial geodesic distance bin and 420 tasks per policy and seed. The simulator scored arrival at geodesic distance below 0.5 m. A separate latent threshold, fitted in a training scene, supplied the separately scored first-trigger stopping decision. Table~\ref{tab:sevenmpc} shows that the B1 arm reached more frequently at every distance bin than the base arm. In the 1--2 m bin, B1 reached 57.9\% but stopped correctly in 24.8\% of episodes. As starting distances increased, both rates fell. The short-range finite-library experiments in the main report use their own scenes, motion primitives and Euclidean success radii.
+Our November 13 study used a separate calibrated Habitat setup and continuous-action CEM-MPC. At each observation it searched three-step sequences with 300 samples and 30 elites over three iterations, scored terminal latents with cosine distance, executed the first action and replanned. The seven validation scenes contained 140 tasks per initial geodesic distance bin and 420 tasks per policy and seed. The simulator scored arrival at geodesic distance below 0.5 m. A separate latent threshold, fitted in a training scene, supplied the separately scored first-trigger stopping decision. Table~\ref{tab:sevenmpc} shows that the B1 arm reached more frequently at every distance bin than the base arm. In the 1--2 m bin, B1 reached 57.9\% but stopped correctly in 24.8\% of episodes. As starting distances increased, both rates fell. The short-range finite-library experiments in the main report use their own scenes, motion primitives and Euclidean success radii.
 
 \begin{table}[!htbp]
 \centering
-\caption{Seven-scene CEM-MPC summary \cite{fengsim}. Metrics are proportions. SPL is success weighted by path length, and correct and false STOP are recorded under the separate latent stopping rule. The learned policy means use three seeds, with one random baseline.}
+\caption{Seven-scene CEM-MPC summary. Metrics are proportions. SPL is success weighted by path length, and correct and false STOP are recorded under the separate latent stopping rule. The learned policy means use three seeds, with one random baseline.}
 \label{tab:sevenmpc}
 \begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xcccc}
 \toprule
@@ -68,11 +68,11 @@ Start range & Policy & Arrival & SPL & Correct STOP & False STOP\\
 \end{tabularx}
 \end{table}
 
-A related seven-scene fixed-state study executed all 125 three-step candidates on 700 tasks to evaluate the effect of B1 on action ranking \cite{fengsim}. The distance in Table~\ref{tab:sevenranking} is the geodesic distance after the selected candidate. Using the actual endpoint image improved the selected outcome for both encoders under the same goal score. The remaining gap to the best candidate indicates a separate limitation of that goal score on this library.
+A related seven-scene fixed-state study executed all 125 three-step candidates on 700 tasks to evaluate the effect of B1 on action ranking. The distance in Table~\ref{tab:sevenranking} is the geodesic distance after the selected candidate. Using the actual endpoint image improved the selected outcome for both encoders under the same goal score. The remaining gap to the best candidate indicates a separate limitation of that goal score on this library.
 
 \begin{table}[!htbp]
 \centering
-\caption{Mean geodesic distance after the selected three-step sequence in the seven-scene branch study \cite{fengsim}. The rendered endpoint and shortest-distance references depend on the simulated candidate outcomes.}
+\caption{Mean geodesic distance after the selected three-step sequence in the seven-scene branch study. The rendered endpoint and shortest-distance references depend on the simulated candidate outcomes.}
 \label{tab:sevenranking}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xcc}
 \toprule
@@ -277,5 +277,5 @@ RGB replay for illustration & 25395173, 25396495 & Selected archived routes\\
 \end{tabularx}
 \end{table}
 
-The team Stage 6 record \cite{fengstage6} and the frozen experiment source \cite{code} provide the training and diagnostic lineage. The run identifiers connect the plots to the numerical traces and the qualitative examples to their original tasks. The final matched RGB-D replication and its always-short control completed on 29 November 2026. The report replays on 2 December regenerated observations along archived tasks and verified their starting history, goal image, positions and realized actions.
+The original project records document the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/yf/results}{action-representation sweep}, the \href{https://github.com/yf2685-beep/embodied-world-model-navigation/tree/results/feature-loss-2026-11-13/nav/results/sim}{November 13 simulator experiments}, and the \href{https://github.com/yf2685-beep/embodied-world-model-navigation/blob/results/feature-loss-2026-11-13/nav/results/stage6/stage6_epochs.md}{XYSC per-epoch diagnostics}. The run identifiers connect the plots to the numerical traces and the qualitative examples to their original tasks. The final matched RGB-D replication and its always-short control completed on 29 November 2026. The report replays on 2 December regenerated observations along archived tasks and verified their starting history, goal image, positions and realized actions.
 \FloatBarrier
