@@ -1,0 +1,386 @@
+{
+  "status": "complete",
+  "split": "val",
+  "scope": "validation",
+  "missing_scenes": {},
+  "source_sha256": {
+    "ARNzJeq3xxb/self-stop.json": "149a5e44c056965a1ab63e655b1be02e53fd2e23998be7519c8dd7ba2f4d5986",
+    "ARNzJeq3xxb/diagnostic.json": "edc7e0308c35aadc3c331ddba27afc020f4d88f2fbc4b15b451c9c76ed73f9f4",
+    "EU6Fwq7SyZv/self-stop.json": "e5c9a5f26e321ba9b2b6d74c7799932c21fa432682f19a6b9cf3cdbd7e99ea73",
+    "EU6Fwq7SyZv/diagnostic.json": "1a2a5717b2f717148153ca914344564b65d6da4528a279549b6e27e66d0a53b9",
+    "JmbYfDe2QKZ/self-stop.json": "c7354a7108834e0cec903592046fab17411eed832d602ecc13ac30e89ae8278d",
+    "JmbYfDe2QKZ/diagnostic.json": "c6e7f6f4096dfa1d1369d68d8aeeb621faf5f7023895f29a249fe2513c83c0a5",
+    "VLzqgDo317F/self-stop.json": "571207c37c46fae4cf9d7ff67854982141f7be788a01f74d51ad915884eaf6a9",
+    "VLzqgDo317F/diagnostic.json": "231cc3669387967b9d30e1d5802a9d934072570ef94a3d3702143700f603b90b",
+    "YmJkqBEsHnH/self-stop.json": "fc86095b72606e5056d129343903e23b8d19efa564436ac099c67d2b166cd8e4",
+    "YmJkqBEsHnH/diagnostic.json": "6b4de2255917e717fda537f6bdf25c5f3d88c04e6ec9989b9862f30604d9f18c",
+    "mJXqzFtmKg4/self-stop.json": "59aba47f1b12cf13223315b071b4d7bd8394cd45f3f559fcece49eeb307f01dd",
+    "mJXqzFtmKg4/diagnostic.json": "22cbbd8429dfb8ab2eba914112d5f265c6db7f25c588b364b1062d8701bf684d",
+    "yqstnuAEVhm/self-stop.json": "d338026a3b38a1d3f4b16259b2f16343b9fc2f4ab0fb3fd06066f2d68968ecd0",
+    "yqstnuAEVhm/diagnostic.json": "84b1181d60b7eb973cd361a17d5a516c65fa25233ebfdd7abd84c631e01b9569",
+    "raw_audit/manifest.json": "6efedc903d90700a0f20a0eeec1cb4c9d33b2770f66c476ab3f971b70abfaa62"
+  },
+  "protocol": {
+    "args": {
+      "runs": [
+        "s5inv_xysc_fs8_h3_w1_seed3072",
+        "s5inv_xysc_fs8_h3_w1_seed1",
+        "s5inv_xysc_fs8_h3_w1_seed2"
+      ],
+      "weights_epoch": 10,
+      "termination_mode": "self-stop",
+      "episode_seeds": true,
+      "save_audit_trace": true,
+      "color": "nav/experiments/stop_audit/assets/colormap_JF19kD82Mey.json",
+      "bins": [
+        1.0,
+        2.0,
+        2.0,
+        4.0,
+        4.0,
+        8.0
+      ],
+      "episodes_per_bin": 20,
+      "baselines": [],
+      "horizon": 3,
+      "metric": "cos",
+      "cem_samples": 300,
+      "cem_elites": 30,
+      "cem_iters": 3,
+      "cem_init_dth_std": 0.25,
+      "success_m": 0.5,
+      "budget_factor": 2.0,
+      "budget_extra": 10,
+      "after_reach_steps": 15,
+      "heading_noise_deg": 60.0,
+      "tau": "nav/experiments/stop_audit/assets/b1_tau_JF19kD82Mey.json",
+      "calibrate": false,
+      "video_per_bin": 0,
+      "video_policies": null,
+      "seed": 0
+    },
+    "provenance": {
+      "weights": {
+        "s5inv_xysc_fs8_h3_w1_seed3072": "weights_epoch_10.pt",
+        "s5inv_xysc_fs8_h3_w1_seed1": "weights_epoch_10.pt",
+        "s5inv_xysc_fs8_h3_w1_seed2": "weights_epoch_10.pt"
+      },
+      "weights_sha256": {
+        "s5inv_xysc_fs8_h3_w1_seed3072": "686b39c8f3d6100729cf54223ed4028897f8aeb8663bc350bd40846e7dc20a3a",
+        "s5inv_xysc_fs8_h3_w1_seed1": "e076a36ea2a54edaba0138fe13dccf41155f66ce4354e83e5e22703637ae1d18",
+        "s5inv_xysc_fs8_h3_w1_seed2": "fabe39f4f953781fcf4977841aa533bdc2facf25cc9d29d02f15dce28ede5f18"
+      },
+      "config_sha256": {
+        "s5inv_xysc_fs8_h3_w1_seed3072": "1dbafd335e779e5daa41511073fe3107ee743560b574db73f162e9466f428530",
+        "s5inv_xysc_fs8_h3_w1_seed1": "b2ff0d29ca522acf9862b46c5ff1593a65cf2e626a3bf9e92d78793e52b39a83",
+        "s5inv_xysc_fs8_h3_w1_seed2": "feb2369eec5afc0ca1da6a43cdda3cb757684d8910d69ceb93fddc245ac12bab"
+      },
+      "mpc_sha256": "e384ba20062cd4cf504724f36caf46708361f5c3cf8613e289cce775a07422ae"
+    },
+    "taus": {
+      "s5inv_xysc_fs8_h3_w1_seed3072": 0.07248896455764774,
+      "s5inv_xysc_fs8_h3_w1_seed1": 0.08806412243843079,
+      "s5inv_xysc_fs8_h3_w1_seed2": 0.16981439292430878
+    }
+  },
+  "matched_starts": 420,
+  "model_episodes_per_mode": 1260,
+  "by_bin": {
+    "1-2": {
+      "model_episodes": 420,
+      "scenes": 7,
+      "outcomes": {
+        "false_stop_before_reach": 123,
+        "timeout_never_reached": 150,
+        "correct_stop": 109,
+        "timeout_after_reach": 38
+      },
+      "success": {
+        "mean": 0.2595238095238095,
+        "seed_std_population": 0.03515434061960334,
+        "scene_bootstrap_95ci": [
+          0.19285714285714287,
+          0.34761904761904766
+        ]
+      },
+      "spl": {
+        "mean": 0.24091967072246054,
+        "seed_std_population": 0.02958870393455351,
+        "scene_bootstrap_95ci": [
+          0.17551481714924996,
+          0.330312013901292
+        ]
+      },
+      "reach_success": {
+        "mean": 0.35000000000000003,
+        "seed_std_population": 0.051837002516850576,
+        "scene_bootstrap_95ci": [
+          0.28095238095238095,
+          0.42857142857142855
+        ]
+      },
+      "false_stop": {
+        "mean": 0.29285714285714287,
+        "seed_std_population": 0.09110060223670947,
+        "scene_bootstrap_95ci": [
+          0.19523809523809524,
+          0.4
+        ]
+      },
+      "timeout": {
+        "mean": 0.4476190476190476,
+        "seed_std_population": 0.06236095644623235,
+        "scene_bootstrap_95ci": [
+          0.3333333333333333,
+          0.5571428571428572
+        ]
+      },
+      "reached_without_success": {
+        "mean": 0.09047619047619047,
+        "seed_std_population": 0.01874763779526622,
+        "scene_bootstrap_95ci": [
+          0.05714285714285714,
+          0.1238095238095238
+        ]
+      },
+      "diagnostic_reach": {
+        "mean": 0.530952380952381,
+        "seed_std_population": 0.008908708063747448,
+        "scene_bootstrap_95ci": [
+          0.45476190476190476,
+          0.611904761904762
+        ]
+      },
+      "diagnostic_self_success": {
+        "mean": 0.2595238095238095,
+        "seed_std_population": 0.03515434061960334,
+        "scene_bootstrap_95ci": [
+          0.19285714285714287,
+          0.34761904761904766
+        ]
+      },
+      "reach_lost_after_false_stop": {
+        "mean": 0.18095238095238095,
+        "seed_std_population": 0.06070261325705697,
+        "scene_bootstrap_95ci": [
+          0.11190476190476191,
+          0.2642857142857143
+        ]
+      },
+      "steps": {
+        "mean": 12.216666666666667,
+        "seed_std_population": 1.2893643075020798,
+        "scene_bootstrap_95ci": [
+          9.978571428571428,
+          14.342857142857143
+        ]
+      },
+      "collision_rate": {
+        "mean": 0.30668482435584815,
+        "seed_std_population": 0.015117851436305898,
+        "scene_bootstrap_95ci": [
+          0.2470405148950137,
+          0.3685740652474062
+        ]
+      }
+    },
+    "2-4": {
+      "model_episodes": 420,
+      "scenes": 7,
+      "outcomes": {
+        "correct_stop": 54,
+        "false_stop_before_reach": 109,
+        "timeout_never_reached": 232,
+        "timeout_after_reach": 23,
+        "false_stop_after_reach": 2
+      },
+      "success": {
+        "mean": 0.12857142857142856,
+        "seed_std_population": 0.00583211843519804,
+        "scene_bootstrap_95ci": [
+          0.08095238095238094,
+          0.17857142857142858
+        ]
+      },
+      "spl": {
+        "mean": 0.11889050381883945,
+        "seed_std_population": 0.004276434511376301,
+        "scene_bootstrap_95ci": [
+          0.07386530515275284,
+          0.16529378103880105
+        ]
+      },
+      "reach_success": {
+        "mean": 0.1880952380952381,
+        "seed_std_population": 0.035634832254989916,
+        "scene_bootstrap_95ci": [
+          0.14047619047619048,
+          0.2357142857142857
+        ]
+      },
+      "false_stop": {
+        "mean": 0.2642857142857143,
+        "seed_std_population": 0.06725927091345492,
+        "scene_bootstrap_95ci": [
+          0.15,
+          0.4119047619047619
+        ]
+      },
+      "timeout": {
+        "mean": 0.6071428571428571,
+        "seed_std_population": 0.06415330278717847,
+        "scene_bootstrap_95ci": [
+          0.45952380952380956,
+          0.7261904761904762
+        ]
+      },
+      "reached_without_success": {
+        "mean": 0.05952380952380952,
+        "seed_std_population": 0.03417309546287458,
+        "scene_bootstrap_95ci": [
+          0.023809523809523808,
+          0.09761904761904762
+        ]
+      },
+      "diagnostic_reach": {
+        "mean": 0.3404761904761905,
+        "seed_std_population": 0.017817416127494944,
+        "scene_bootstrap_95ci": [
+          0.29047619047619044,
+          0.39761904761904765
+        ]
+      },
+      "diagnostic_self_success": {
+        "mean": 0.1261904761904762,
+        "seed_std_population": 0.0033671751485073636,
+        "scene_bootstrap_95ci": [
+          0.08095238095238094,
+          0.17142857142857143
+        ]
+      },
+      "reach_lost_after_false_stop": {
+        "mean": 0.15238095238095237,
+        "seed_std_population": 0.017817416127494965,
+        "scene_bootstrap_95ci": [
+          0.08333333333333333,
+          0.2357142857142857
+        ]
+      },
+      "steps": {
+        "mean": 22.402380952380952,
+        "seed_std_population": 1.6119698235445172,
+        "scene_bootstrap_95ci": [
+          18.74047619047619,
+          25.169047619047618
+        ]
+      },
+      "collision_rate": {
+        "mean": 0.4255137600888789,
+        "seed_std_population": 0.02377012302106088,
+        "scene_bootstrap_95ci": [
+          0.3334751628212213,
+          0.4949454628441872
+        ]
+      }
+    },
+    "4-8": {
+      "model_episodes": 420,
+      "scenes": 7,
+      "outcomes": {
+        "correct_stop": 17,
+        "timeout_never_reached": 316,
+        "false_stop_before_reach": 82,
+        "false_stop_after_reach": 2,
+        "timeout_after_reach": 3
+      },
+      "success": {
+        "mean": 0.04047619047619047,
+        "seed_std_population": 0.012140522651411393,
+        "scene_bootstrap_95ci": [
+          0.023809523809523808,
+          0.05714285714285714
+        ]
+      },
+      "spl": {
+        "mean": 0.037262110647701185,
+        "seed_std_population": 0.01066033906071522,
+        "scene_bootstrap_95ci": [
+          0.021399283467657494,
+          0.05336685513054074
+        ]
+      },
+      "reach_success": {
+        "mean": 0.05238095238095238,
+        "seed_std_population": 0.003367175148507367,
+        "scene_bootstrap_95ci": [
+          0.02857142857142857,
+          0.0761904761904762
+        ]
+      },
+      "false_stop": {
+        "mean": 0.19999999999999998,
+        "seed_std_population": 0.08102237870082646,
+        "scene_bootstrap_95ci": [
+          0.09523809523809523,
+          0.31666666666666665
+        ]
+      },
+      "timeout": {
+        "mean": 0.7595238095238095,
+        "seed_std_population": 0.07245297168906162,
+        "scene_bootstrap_95ci": [
+          0.65,
+          0.8547619047619047
+        ]
+      },
+      "reached_without_success": {
+        "mean": 0.011904761904761904,
+        "seed_std_population": 0.008908708063747479,
+        "scene_bootstrap_95ci": [
+          0.0047619047619047615,
+          0.02142857142857143
+        ]
+      },
+      "diagnostic_reach": {
+        "mean": 0.1619047619047619,
+        "seed_std_population": 0.029354352395090374,
+        "scene_bootstrap_95ci": [
+          0.09047619047619047,
+          0.23809523809523808
+        ]
+      },
+      "diagnostic_self_success": {
+        "mean": 0.04047619047619047,
+        "seed_std_population": 0.012140522651411393,
+        "scene_bootstrap_95ci": [
+          0.023809523809523808,
+          0.05714285714285714
+        ]
+      },
+      "reach_lost_after_false_stop": {
+        "mean": 0.10952380952380952,
+        "seed_std_population": 0.03212080372198105,
+        "scene_bootstrap_95ci": [
+          0.0380952380952381,
+          0.19285714285714287
+        ]
+      },
+      "steps": {
+        "mean": 43.63333333333333,
+        "seed_std_population": 2.926342550971021,
+        "scene_bootstrap_95ci": [
+          39.16428571428572,
+          47.445238095238096
+        ]
+      },
+      "collision_rate": {
+        "mean": 0.5817853522501379,
+        "seed_std_population": 0.019317865661341152,
+        "scene_bootstrap_95ci": [
+          0.501300892496887,
+          0.6403299488519384
+        ]
+      }
+    }
+  }
+}

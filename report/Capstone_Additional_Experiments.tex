@@ -2,25 +2,25 @@
 \appendix
 \section{Additional experiments}
 \label{sec:additional}
-The experiments below document the iterations that led to the final controller. The phases use different subsets of tasks, prediction horizons and decision rules. The tables identify the unit of evaluation and the point at which simulator information enters each study. The scene abbreviations JF and jtcx refer to JF19kD82Mey and jtcxE69GiFV throughout.
+These experiments document how the final controller was selected. They use different sets of tasks, prediction horizons, and sources of stopping information. Each table names its evaluation unit and indicates where simulator information enters. JF and jtcx abbreviate JF19kD82Mey and jtcxE69GiFV throughout.
 
 \FloatBarrier
 \subsection{Action encodings and optimization}
 
 An early action-encoding sweep tested six choices with three seeds and 500 updates per condition: XY translation; XYT translation and a signed turn; XYSC translation and sine and cosine of the turn; discrete motion classes; binned displacement and rotation; and concatenated continuous and discrete features. This screening used different targets and losses for the representation-specific auxiliary heads. Later matched comparisons used XYT for the simulator controller and changed one training factor at a time. Table~\ref{tab:actionreps} reports the separate stride-eight sweep of three continuous encodings.
 
-Figure~\ref{fig:fullloss} reports the original matched 10,000-update study, in which both arms used inverse-dynamics supervision. The reported two-step error contributed to the optimized objective only in the two-step arm. Total training loss fell as the inverse term declined, while training and validation prediction MSE were lowest early in the runs and higher late. On the same 1,024 validation windows at epochs 3 and 10, the ordinary B1 model's one-step copy-last error rose from 0.0373 to 0.1201 and its raw prediction error rose from 0.0352 to 0.0636. The prediction-to-copy ratio fell from 0.944 to 0.529. The two-step arm showed the same pattern. These measurements show that temporal separation in the learned representation and action reliance changed during optimization. SIGReg is a regularizer on this representation, and its values depend on the batches used for estimation. No KL loss was used in this study.
+Figure~\ref{fig:fullloss} shows the logged training and validation curves from the original matched 10,000-update study, in which both arms used inverse-dynamics supervision. The reported two-step error contributed to the optimized objective only in the two-step arm. Total training loss fell as the inverse term declined, while training and validation prediction MSE were lowest early in the runs and higher late. Table~\ref{tab:checkpointfull} separately reports reevaluation of saved checkpoints on a fixed set of 1,024 validation windows. Between epochs 3 and 10 in that reevaluation, the ordinary B1 model's one-step copy-last error rose from 0.0373 to 0.1201 and its raw prediction error rose from 0.0352 to 0.0636. The prediction-to-copy ratio fell from 0.944 to 0.529. The two-step arm showed the same pattern. These measurements show that temporal separation in the learned representation and action reliance changed during optimization. SIGReg is a regularizer on this representation, and its values depend on the batches used for estimation. No KL loss was used in this study.
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.98\linewidth]{capstone_full_loss_curves.png}
-\caption{Every logged epoch of the matched 10,000-update XYT experiment, averaged over three seeds per arm. Training values average the final 100 batches of each epoch. Validation uses 20 batches per epoch. The upper and lower panels use their own scales.}
+\caption{Logged training and validation curves for every epoch of the matched 10,000-update XYT experiment, averaged over three seeds per arm. Training values average the final 100 batches of each epoch. Validation uses 20 batches per epoch. The upper and lower panels use their own scales.}
 \label{fig:fullloss}
 \end{figure}
 
 \begin{table}[!htbp]
 \centering
-\caption{Checkpoint reevaluation on 1,024 fixed validation windows, averaged over three seeds per arm. All scores concern the first predicted latent. Shuffle is the relative change in MSE under action shuffling.}
+\caption{Fixed-window reevaluation at four saved checkpoints, averaged over three seeds per arm. Every checkpoint uses the same 1,024 validation windows. All scores concern the first predicted latent. Shuffle is the relative change in MSE under action shuffling.}
 \label{tab:checkpointfull}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xcccccc}
 \toprule
@@ -43,7 +43,9 @@ A separate team diagnostic used XYSC and a different recipe \cite{fengstage6}. I
 \FloatBarrier
 \subsection{Seven-scene CEM-MPC study}
 
-The team's November 13 study used a separate calibrated Habitat setup and continuous-action CEM-MPC \cite{fengsim}. At each observation it searched three-step sequences with 300 samples and 30 elites over three iterations, scored terminal latents with cosine distance, executed the first action and replanned. The seven validation scenes contained 140 tasks per initial geodesic distance bin and 420 tasks per policy and seed. The simulator scored arrival at geodesic distance below 0.5 m. A separate latent threshold, fitted in a training scene, determined autonomous stopping. Table~\ref{tab:sevenmpc} shows that the B1 arm reached more frequently at every distance bin than the base arm. In the 1--2 m bin, B1 reached 57.9\% but stopped correctly in 24.8\% of episodes. As starting distances increased, both rates fell. The short-range finite-library experiments in the main report use their own scenes, motion primitives and Euclidean success radii.
+The November 13 evaluation established the historical comparison between B1, base, and random search. Sections~\ref{sec:xysc-stop-audit} and~\ref{sec:xysc-stop-threshold} follow with actual first-STOP and paired threshold results under their respective protocols.
+
+The team's November 13 study used a separate calibrated Habitat setup and continuous-action CEM-MPC \cite{fengsim}. At each observation it searched three-step sequences with 300 samples and 30 elites over three iterations, scored terminal latents with cosine distance, executed the first action and replanned. The seven validation scenes contained 140 tasks per initial geodesic distance bin and 420 tasks per policy and seed. The simulator scored arrival at geodesic distance below 0.5 m. A separate latent threshold, fitted in a training scene, supplied the separately scored first-trigger stopping decision. Table~\ref{tab:sevenmpc} shows that the B1 arm reached more frequently at every distance bin than the base arm. In the 1--2 m bin, B1 reached 57.9\% but stopped correctly in 24.8\% of episodes. As starting distances increased, both rates fell. The short-range finite-library experiments in the main report use their own scenes, motion primitives and Euclidean success radii.
 
 \begin{table}[!htbp]
 \centering
@@ -91,11 +93,11 @@ The earlier two-step planner was evaluated on 100 filtered starts and goals per 
 
 \begin{table}[!htbp]
 \centering
-\caption{Two-step closed-loop planner on 100 matched tasks per scene (Torch runs 23386574--23386575 and 23419365--23419366). Cosine minus MSE is the change in 0.12 m arrival in percentage points, with paired task-bootstrap intervals.}
+\caption{Two-step closed-loop planner on 100 matched tasks per scene (Torch runs 23386574--23386575 and 23419365--23419366). Seed counts give the number of arrivals for each training seed. The final column reports cosine minus MSE scoring in 0.12 m arrival percentage points, with paired task-bootstrap 95\% intervals.}
 \label{tab:budget}
 \begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xcccc}
 \toprule
-Scene & Objective & Seed counts & Mean reach & Final (m) & \shortstack{Cosine change\ in pp [95\% interval]}\\
+Scene & Objective & \shortstack{Seed\\counts} & \shortstack{Mean\\arrival} & \shortstack{Final\\(m)} & \shortstack{$\Delta$ arrival (pp)\\{[95\% CI]}}\\
 \midrule
 JF & Ordinary B1 & 18/22/23 & 21.0\% & 1.544 & -0.3 [-4.3, +4.0]\\
 JF & Two-step B1 & 26/22/26 & 24.7\% & 1.557 & -2.0 [-6.0, +1.7]\\
@@ -174,7 +176,7 @@ The added candidate ranker supervised action sequences on outcomes collected in 
 \label{tab:dinostride}
 \begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xcccc}
 \toprule
-Scene & Action policy & Eligible & Original & Short & \shortstack{Change in pp\ {[95\% interval]}}\\
+Scene & Action policy & Eligible & Original & Short & \shortstack{Change (pp)\\{[95\% CI]}}\\
 \midrule
 JF & DINOv2 & 64 & 2 & 7 & +7.8 [+1.8, +15.2]\\
 JF & DINOv2 + LeWM & 53 & 9 & 9 & +0.0 [-5.3, +5.5]\\
@@ -214,14 +216,14 @@ Simulator distance & 24 / 0 / 76 & 32 / 0 / 68\\
 
 \begin{table}[!htbp]
 \centering
-\caption{ORB PnP fallback on frames without an accepted SIFT pose. The trial used the same depth and pose acceptance criteria. In-radius estimates refer to the true 12 cm arrival radius.}
+\caption{ORB PnP fallback on frames without an accepted SIFT pose. The trial used the same depth and pose acceptance criteria. In-radius estimates refer to the true 12 cm arrival radius. The final two columns list task IDs whose first-STOP outcome changed; a dash denotes an empty list.}
 \label{tab:orbfallback}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccccc}
 \toprule
-Scene & Attempts & Accepted & In radius & Recovered & New false\\
+Scene & Attempts & Accepted & In radius & \shortstack{Recovered\\task IDs} & \shortstack{New false\\task IDs}\\
 \midrule
-JF & 169 & 11 & 0 & [] & []\\
-jtcx & 88 & 4 & 0 & [] & []\\
+JF & 169 & 11 & 0 & --- & ---\\
+jtcx & 88 & 4 & 0 & --- & ---\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -235,7 +237,7 @@ The ORB fallback produced new pose estimates outside the success radius. Table~\
 \label{fig:closestdistribution}
 \end{figure}
 
-In the example in Figure~\ref{fig:posemissing}, the robot passes within 0.2 cm of the goal position. RGB-D pose estimation does not accept any match inside the radius, so the controller continues. The case separates successful translation from successful recognition of arrival.
+In Figure~\ref{fig:posemissing}, the robot passes within 0.2 cm of the target position. The RGB-D matcher returns no accepted pose inside the goal radius. The motion trace therefore contains a valid stopping opportunity that the autonomous controller misses.
 
 \begin{figure}[!htbp]
 \centering
@@ -253,12 +255,14 @@ In the example in Figure~\ref{fig:posemissing}, the robot passes within 0.2 cm o
 \label{tab:runindex}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xll}
 \toprule
-Study & Torch job IDs & \shortstack{Evaluation size and\ unit}\\
+Study & Torch job IDs & \shortstack{Evaluation size\\and unit}\\
 \midrule
 Matched raw losses and checkpoint audit & 23316905, 23677365 & 6 runs; 1,024 windows\\
 Two-step closed-loop score & 23386574--75, 23419365--66 & 100 tasks/scene; 2 scenes\\
 Fixed-state goal score and subgoal & 23386664--65, 23302752, 23302787 & 100 and 20 starts/scene\\
 Offline distance score & 23590756 & 2,000 image pairs; 7 scenes\\
+XYSC actual-stop audit & 23904168 & \shortstack[l]{420 starts; 1,260 model\\evaluations per mode}\\
+XYSC threshold pilot & 24159023 & \shortstack[l]{60 starts; 180 model\\evaluations per threshold}\\
 Direct feature augmentation & 24395419--21 & 40 tasks/scene; 2 scenes\\
 Feature-policy short-stride replay & 24603423, 24603425 & 40 tasks/scene before filtering\\
 Matched four-step training and scoring & 24604090, 24710353--58 & 9 models; 40 tasks/scene\\

@@ -1,0 +1,78 @@
+\subsection{Shorter strides with the same RGB-D stopping rule}
+In the finite-library XYT controller, shorter commands trade progress per move for finer motion near the target. We compare three policies with the same B1 checkpoint, candidate scorer, RGB-D stopping rule, and 20-move budget. Original execution keeps the selected command. Always-short execution scales the commanded distance by 0.4 from the first move. Image-triggered execution switches to that scale after its visual proximity trigger. Comparing the latter two policies tests whether choosing when to shorten adds value.
+
+Of 400 paired tasks, image-triggered execution stops correctly in 84, always-short in 79, and original execution in 64 (Table~\ref{tab:stride1}). The gain of image-triggered over original execution is 5.00 percentage points, with a fixed-scene paired-bootstrap 95\% interval of [2.75, 7.50]. Against always-short execution the gain is 1.25 points, with an interval of [$-2.50$, $5.00$]. That interval leaves both a small loss and a benefit plausible. Always-short also produces the fewest false stops at this threshold.
+
+\begin{table}[!htbp]
+\centering
+\singlespacing
+\caption{Three stride policies on the same 400 tasks in four validation scenes, using one checkpoint and the 12 cm RGB-D estimate threshold. Correct, false, and no STOP are exhaustive first-STOP outcomes. The last column uses full diagnostic continuations, including states after a hypothetical stop.}
+\label{tab:stride1}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xrrrr}
+\toprule
+Stride & \shortstack{Correct STOP\\count (rate)} & \shortstack{False\\STOP} & \shortstack{No\\STOP} & \shortstack{Full-trace\\arrival}\\
+\midrule
+Original & 64 (16.00\%) & 4 & 332 & 82\\
+Always-short & 79 (19.75\%) & 2 & 319 & 92\\
+Image-triggered & 84 (21.00\%) & 5 & 311 & 106\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{capstone_fig_4.png}
+\caption{Original, always-short, and image-triggered stride policies. Each bar is the correct-stop rate on 100 shared tasks with the 12 cm RGB-D estimate threshold.}
+\label{fig:cap4}
+\end{figure}
+
+Table~\ref{tab:stride2} gives the per-scene counts for all three policies. Image-triggered execution increased correct stops from 32 to 45 on the initial two scenes and from 32 to 39 on the two replication scenes. The replication-only change relative to original execution was +3.5 points, with a fixed-scene paired interval of [1.0, 6.5]. For the four scenes in table order, the original-to-image-triggered changes were +7 [2, 12], +6 [1, 12], +5 [0, 10], and +2 [0, 5] percentage points. Thus both replication scenes had positive observed changes, with individual intervals reaching zero.
+
+\begin{table}[!htbp]
+\centering
+\caption{Correct / false first STOP counts. Each scene has 100 paired tasks. The denominator is environmental tasks, not independently trained navigation models.}
+\label{tab:stride2}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccc}
+\toprule
+Scene & Original & Always-short & Image-triggered\\
+\midrule
+JF19kD82Mey & 16 / 0 & 24 / 0 & 23 / 0\\
+jtcxE69GiFV & 16 / 4 & 22 / 1 & 22 / 4\\
+Z6MFQCViBuw & 9 / 0 & 11 / 0 & 14 / 0\\
+sKLMLpTHeUy & 23 / 0 & 22 / 1 & 25 / 1\\
+Total (400) & 64 / 4 & 79 / 2 & 84 / 5\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Image-triggered minus always-short changes in correct stops were $-1$ [$-10$, 7], 0 [$-7$, 7], +3 [$-3$, 9], and +3 [$-5$, 11] percentage points for those same scenes. These intervals describe variation over paired tasks conditional on the selected scenes and one checkpoint. They do not measure generalization across training seeds or independently sampled buildings.
+
+\FloatBarrier
+\subsubsection{Approach opportunities, movement budget, and stop thresholds}
+The 20-move diagnostic continuations show whether the robot ever gets close enough to stop. Original, always-short, and image-triggered execution enter the goal radius on 82, 92, and 106 tasks, respectively. For image-triggered execution, 84 of those 106 tasks produce a correct first STOP. A simulator-distance rule on the same traces would recognize all 106 opportunities. Observational stopping can miss an arrival or declare one prematurely, as reflected in the 2 and 5 false stops for always-short and image-triggered execution.
+
+Matching the movement count tests the policies under the same number of decisions and replans. Their nominal distance budgets differ: twenty uninterrupted short commands sum to 2.0--2.4 m, whereas twenty uninterrupted original commands sum to 5.0--6.0 m. Turning, motion constraints, and path shape determine how much of that distance contributes to progress. This budget is part of the comparison, particularly for a policy that shortens from its first move.
+
+The threshold determines which RGB-D range estimates trigger STOP. At the narrower, training-calibrated estimate threshold of 8.93 cm, original, always-short, and image-triggered execution reach 44, 65, and 70 correct stops on the same 400 tasks and produce one false stop each. The physical success radius stays at 12 cm. The stricter estimate therefore reduces false stops while also giving up some correct stops for each policy.
+
+Table~\ref{tab:stopsignal} applies each stop signal to the same full image-triggered motion traces on the first two scenes. Simulator distance counts the available opportunities. RGB-D and latent similarity must recognize them from observations. Holding the paths fixed lets us measure recognition separately from the motion policy's ability to enter the goal region.
+
+\begin{table}[!htbp]
+\centering
+\caption{Stopping-rule comparison on 100 shared image-triggered motion traces per scene. The success radius is 12 cm for every rule.}
+\label{tab:stopsignal}
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xccc}
+\toprule
+Scene & Stop signal & Correct & False & No STOP\\
+\midrule
+JF19kD82Mey & Latent similarity & 1 & 0 & 99\\
+JF19kD82Mey & RGB-D, 12 cm & 23 & 0 & 77\\
+JF19kD82Mey & RGB-D, 8.93 cm & 20 & 0 & 80\\
+JF19kD82Mey & True distance & 24 & 0 & 76\\
+jtcxE69GiFV & Latent similarity & 6 & 0 & 94\\
+jtcxE69GiFV & RGB-D, 12 cm & 22 & 4 & 74\\
+jtcxE69GiFV & RGB-D, 8.93 cm & 19 & 1 & 80\\
+jtcxE69GiFV & True distance & 32 & 0 & 68\\
+\bottomrule
+\end{tabularx}
+\end{table}
