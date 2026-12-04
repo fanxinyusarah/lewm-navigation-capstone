@@ -2,7 +2,7 @@
 \appendix
 \section{Additional experiments}
 \label{sec:additional}
-The experiments below document the iterations that led to the final controller. The phases use different subsets of tasks, prediction horizons and decision rules. The tables identify the unit of evaluation and the point at which simulator information enters each study. The scene abbreviations JF and jtcx refer to JF19kD82Mey and jtcxE69GiFV throughout.
+These experiments document how the final controller was selected. They use different sets of tasks, prediction horizons, and sources of stopping information. Each table names its evaluation unit and indicates where simulator information enters. JF and jtcx abbreviate JF19kD82Mey and jtcxE69GiFV throughout.
 
 \FloatBarrier
 \subsection{Action encodings and optimization}
@@ -43,7 +43,7 @@ A separate team diagnostic used XYSC and a different recipe \cite{fengstage6}. I
 \FloatBarrier
 \subsection{Seven-scene CEM-MPC study}
 
-This subsection preserves the November 13 evaluation. The later actual-stop audit and paired threshold experiment appear in Sections~\ref{sec:xysc-stop-audit} and~\ref{sec:xysc-stop-threshold}, with their own termination semantics, samples, and evidence records.
+The November 13 evaluation established the historical comparison between B1, base, and random search. Sections~\ref{sec:xysc-stop-audit} and~\ref{sec:xysc-stop-threshold} follow with actual first-STOP and paired threshold results under their respective protocols.
 
 The team's November 13 study used a separate calibrated Habitat setup and continuous-action CEM-MPC \cite{fengsim}. At each observation it searched three-step sequences with 300 samples and 30 elites over three iterations, scored terminal latents with cosine distance, executed the first action and replanned. The seven validation scenes contained 140 tasks per initial geodesic distance bin and 420 tasks per policy and seed. The simulator scored arrival at geodesic distance below 0.5 m. A separate latent threshold, fitted in a training scene, supplied the separately scored first-trigger stopping decision. Table~\ref{tab:sevenmpc} shows that the B1 arm reached more frequently at every distance bin than the base arm. In the 1--2 m bin, B1 reached 57.9\% but stopped correctly in 24.8\% of episodes. As starting distances increased, both rates fell. The short-range finite-library experiments in the main report use their own scenes, motion primitives and Euclidean success radii.
 
@@ -237,7 +237,7 @@ The ORB fallback produced new pose estimates outside the success radius. Table~\
 \label{fig:closestdistribution}
 \end{figure}
 
-In the example in Figure~\ref{fig:posemissing}, the robot passes within 0.2 cm of the goal position. RGB-D pose estimation does not accept any match inside the radius, so the controller continues. The case separates successful translation from successful recognition of arrival.
+In Figure~\ref{fig:posemissing}, the robot passes within 0.2 cm of the target position. The RGB-D matcher returns no accepted pose inside the goal radius. The motion trace therefore contains a valid stopping opportunity that the autonomous controller misses.
 
 \begin{figure}[!htbp]
 \centering

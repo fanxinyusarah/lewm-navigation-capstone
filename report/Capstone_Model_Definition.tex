@@ -45,7 +45,7 @@ SIGReg encourages a nondegenerate encoded distribution~\cite{lewm}. B1 adds an i
 \left\|G([z_{b,i},z_{b,i+1}])-\tilde a_{b,i}\right\|_2^2.
 \label{eq:inverse-loss}
 \end{equation}
-This term supplies a direct training signal to the observation representation and inverse head. It does not take predicted future latents as input. Navigation uses the encoder and forward predictor in evaluation mode; the inverse head does not select actions.
+The inverse head learns the action between two observed latent states and propagates that supervision into the encoder. Candidate scoring during navigation uses the encoder and forward predictor in evaluation mode. The inverse head supplies training supervision.
 
 For recursive prediction, the initial history is $z_0,z_1,z_2$. Each predictor call drops the oldest history feature and appends its prediction, accompanied by the aligned recorded actions. Actual future features remain targets. If $k$ counts steps beyond this initial history, the auxiliary loss is
 \begin{equation}

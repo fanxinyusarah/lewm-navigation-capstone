@@ -1,5 +1,5 @@
-\subsection{How the experiments answer the research questions}
-The results follow the four questions from the introduction: feature augmentation, action sensitivity, prediction-to-planning transfer, and approach with autonomous stopping. Table~\ref{tab:protocol-overview} identifies the evaluation units and information available to each controller. An environment task reused across model seeds remains one start--goal pair. All navigation results concern development validation scenes; the reserved project test split is not evaluated here.
+\subsection{What each evaluation measures}
+Table~\ref{tab:protocol-overview} shows what changes in each comparison, which start--goal pairs are shared, and what information the controller can use to stop. Replaying a task with multiple seeds adds model evaluations while keeping the number of environmental tasks fixed. All navigation results use development validation scenes. The reserved project test split remains unevaluated.
 
 \begin{table}[!htbp]
 \centering
@@ -21,4 +21,4 @@ Historical CEM (Appendix) & 7 scenes, 140 tasks per start-distance bin; 3 seeds 
 \end{tabularx}
 \end{table}
 
-Prediction, branch ranking, and navigation percentages are compared within their own matched protocols. In particular, the historical CEM study and the finite-library controller use different scene assignments, action representations, search procedures, and success radii. Their aggregate percentages describe separate evaluations rather than a chronological improvement curve. Full diagnostic continuations after a hypothetical STOP measure opportunities to arrive, whereas the first-STOP metric measures autonomous completion.
+Each percentage should be read against its matched control. The historical CEM study uses shortest-path distance and scores a latent stopping trigger separately. The later finite-library experiments use straight-line distance, with simulator-assisted stopping in the planning comparisons and autonomous stopping in the final stride comparison. A diagnostic trace can also continue past a trigger, so its closest approach measures an opportunity to stop. Actual first STOP measures whether the controller took that opportunity.
