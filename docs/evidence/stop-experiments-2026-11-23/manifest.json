@@ -1,0 +1,32 @@
+{
+  "autonomous-stop/episodes.csv": {
+    "source": "Experiment/results/stop-validation-2026-11-23/analysis/episodes.csv",
+    "source_sha256": "0607138fb7278f7a932fbe359830692b44068d46ebb10ac8706862d0c8dd3ebd",
+    "bundled_sha256": "0607138fb7278f7a932fbe359830692b44068d46ebb10ac8706862d0c8dd3ebd"
+  },
+  "autonomous-stop/by_scene_seed_bin.csv": {
+    "source": "Experiment/results/stop-validation-2026-11-23/analysis/by_scene_seed_bin.csv",
+    "source_sha256": "f3d1377be8ab11689b594fbd09b5f0d1cef3cb52fd478efcb5833d292b3f956b",
+    "bundled_sha256": "f3d1377be8ab11689b594fbd09b5f0d1cef3cb52fd478efcb5833d292b3f956b"
+  },
+  "autonomous-stop/summary.json": {
+    "source": "Experiment/results/stop-validation-2026-11-23/analysis/summary.json",
+    "source_sha256": "11ad0a1b02922321f3936fe58374393fcc24f4e7ea74c9f9276654df1c7669cd",
+    "bundled_sha256": "338281dc791a324aca8ae111a3f34ce04edffb81bc49f38c5ce5e04c7e3e7fca"
+  },
+  "threshold-pilot/episodes.csv": {
+    "source": "Experiment/results/stop-threshold-2026-11-23/analysis/episodes.csv",
+    "source_sha256": "5c32919333b4f233f1cefe66bc7920cbe6941b496138f16b45b9942bb9f532e4",
+    "bundled_sha256": "5c32919333b4f233f1cefe66bc7920cbe6941b496138f16b45b9942bb9f532e4"
+  },
+  "threshold-pilot/by_scene_seed_bin.csv": {
+    "source": "Experiment/results/stop-threshold-2026-11-23/analysis/by_scene_seed_bin.csv",
+    "source_sha256": "ee7a388a6cfaa8477fbcfe51a5792a4b86f45c3283f24154b41358a13f6fa5f2",
+    "bundled_sha256": "ee7a388a6cfaa8477fbcfe51a5792a4b86f45c3283f24154b41358a13f6fa5f2"
+  },
+  "threshold-pilot/summary.json": {
+    "source": "Experiment/results/stop-threshold-2026-11-23/analysis/summary.json",
+    "source_sha256": "c9309681e4ff01d445ee9604a021f9df16b16cf0ff13712e99c40d78a90018ca",
+    "bundled_sha256": "c9309681e4ff01d445ee9604a021f9df16b16cf0ff13712e99c40d78a90018ca"
+  }
+}
