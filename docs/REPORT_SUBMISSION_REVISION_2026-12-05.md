@@ -9,7 +9,7 @@ The extra cover follows the [updated school template](https://www.overleaf.com/p
 | Official names | 范昕钰、冯瑜轩, preserving the original project title-page author order |
 | Program | CSDSE — Computer Science |
 | Degree | Bachelor of Science |
-| Advisor | Li Guo, advisor |
+| Advisor | Prof. Li Guo, advisor |
 | Second reader | Second reader: not assigned |
 | Date | December 2026 |
 
