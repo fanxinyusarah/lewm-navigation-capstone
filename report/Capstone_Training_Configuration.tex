@@ -1,0 +1,25 @@
+\paragraph{Configuration and checkpoint scope.}
+Table~\ref{tab:training-configuration} separates the original XYSC stopping models from the later three-arm XYT rollout study. The XYSC settings come from configuration files whose hashes match the audited epoch-10 checkpoints. The XYT settings below come from the archived training launchers and evaluation code. Its resolved upstream model configuration is still needed to specify the architecture and optimizer fully; the XYSC values do not establish those fields for XYT. The configuration files and source pointers are linked in Section~\ref{sec:reproducibility}.
+
+\begin{table}[!htbp]
+\centering
+\singlespacing
+\caption{Verified settings for the two world-model recipes. The XYT column concerns the later seven-frame rollout comparison and its stride-control checkpoint, not every earlier XYT cohort.}
+\label{tab:training-configuration}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.20\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+\toprule
+Setting & Original XYSC B1 & Later XYT rollout / stride\\
+\midrule
+Action and history & 4 action components; 3 observed frames & 3 action components; 3 observed frames\\
+Model image input & $224\times224$ pixels & $224\times224$ at evaluation; training size is read from the external configuration\\
+Training window & 4 frames: history 3 plus 1 target & 7 frames: history 3 plus 4 targets for all three arms\\
+Training budget & Epoch-10 checkpoint; batch size 128 & 10 epochs, 1,000 batches per epoch; batch size 32\\
+Seeds & 3072, 1, 2 & 3072, 1, 2 per objective; stride uses seed 3072 control\\
+Encoder and latent & ViT-tiny, patch size 14, trained from scratch; $d=192$ & Resolved upstream configuration required\\
+Predictor & Autoregressive; 6 layers, 16 heads, head dimension 64, MLP width 2,048 & Resolved upstream configuration required\\
+Optimizer & AdamW; learning rate $5\times10^{-5}$; weight decay 0.001 & Instantiated from external optimizer configuration; values not recovered\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Both inverse heads have two 512-unit hidden layers with GELU activations and an output matching their action dimension. The XYSC predictor has dropout 0.1, and its observation and prediction projectors each map $192\to2048\to192$ with BatchNorm. The simulator's $480\times270$ sensor resolution is distinct from the image dimensions presented to the model. The reported XYT SIGReg coefficient of 0.09 in Equation~\ref{eq:total-loss} is retained from the experiment report; the archived wrapper reads that coefficient from the external configuration, so it has not been independently recovered from an XYT run configuration here.
