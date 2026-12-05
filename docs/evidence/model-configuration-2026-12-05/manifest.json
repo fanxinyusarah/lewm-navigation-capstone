@@ -1,0 +1,17 @@
+{
+  "xysc_seed3072_config.yaml": {
+    "source": "Experiment/results/stop-validation-2026-11-23/raw/raw_audit/s5inv_xysc_fs8_h3_w1_seed3072/config.yaml",
+    "sha256": "1dbafd335e779e5daa41511073fe3107ee743560b574db73f162e9466f428530",
+    "checkpoint_sha256": "686b39c8f3d6100729cf54223ed4028897f8aeb8663bc350bd40846e7dc20a3a"
+  },
+  "xysc_seed1_config.yaml": {
+    "source": "Experiment/results/stop-validation-2026-11-23/raw/raw_audit/s5inv_xysc_fs8_h3_w1_seed1/config.yaml",
+    "sha256": "b2ff0d29ca522acf9862b46c5ff1593a65cf2e626a3bf9e92d78793e52b39a83",
+    "checkpoint_sha256": "e076a36ea2a54edaba0138fe13dccf41155f66ce4354e83e5e22703637ae1d18"
+  },
+  "xysc_seed2_config.yaml": {
+    "source": "Experiment/results/stop-validation-2026-11-23/raw/raw_audit/s5inv_xysc_fs8_h3_w1_seed2/config.yaml",
+    "sha256": "feb2369eec5afc0ca1da6a43cdda3cb757684d8910d69ceb93fddc245ac12bab",
+    "checkpoint_sha256": "fabe39f4f953781fcf4977841aa533bdc2facf25cc9d29d02f15dce28ede5f18"
+  }
+}
