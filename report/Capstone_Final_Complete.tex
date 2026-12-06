@@ -201,7 +201,7 @@ To isolate endpoint information, the simulator evaluates each candidate sequence
 Adding frozen LeWM features to DINOv2 changed mean offline command accuracy from 50.30\% to 50.45\% on 4,000 held-out image pairs across three policy seeds. Mean class recall rose from 32.78\% to 35.56\% and turn accuracy from 58.76\% to 60.15\%.
 
 
-Across both scenes and both radii, the paired arrival intervals include zero (Table~\ref{tab:fusion}). The primary 0.50 m estimates were $-9.2$ percentage points in JF19kD82Mey and $+0.8$ in jtcxE69GiFV. The feature augmentation yielded no consistent gain for the tested policy. We next test whether predicted future observations help a controller select actions.
+Across both scenes and both radii, the paired arrival intervals include zero (Table~\ref{tab:fusion}). The primary 0.50 m estimates were $-9.2$ percentage points in JF19kD82Mey and $+0.8$ in jtcxE69GiFV. The intervals are wide enough to allow gains or losses. With 40 paired tasks per scene in two scenes, the experiment did not establish an arrival gain. We next test whether predicted future observations help a controller select actions.
 
 
 \begin{table}[!htbp]
@@ -285,7 +285,7 @@ The matched three-arm study, cohort C, explores whether applying a recursive los
 \label{fig:cap3}
 \end{figure}
 
-For the same three training conditions, the closed-loop comparison uses 40 tasks per scene and the four-step controller. At 0.12 m Euclidean arrival with simulator-distance stopping, standard B1 achieved 20.8\% and 21.7\% in the initial two scenes. The two-step runs achieved 18.3\% and 23.3\%, and the four-step runs achieved 18.3\% and 19.2\%. The reported means are across seeds. The difference in one scene for the two-step condition does not repeat in the other scene. The answer for this held-out comparison is that improving longer-horizon prediction error did not consistently improve arrival. Prediction evaluates the entire observed future latent vector, whereas the planner needs the scores of near-tied candidates to preserve the ordering relevant to reaching a particular goal.
+For the same three training conditions, the closed-loop comparison uses 40 tasks per scene and the four-step controller. At 0.12 m Euclidean arrival with simulator-distance stopping, standard B1 achieved 20.8\% and 21.7\% in the initial two scenes. The two-step runs achieved 18.3\% and 23.3\%, and the four-step runs achieved 18.3\% and 19.2\%. The reported means are across seeds. The difference in one scene for the two-step condition does not repeat in the other scene. Relative to ordinary B1, the four-step arrival change was $-2.5$ points in each scene. The paired 95\% intervals were [$-10.0$, $+5.8$] and [$-11.7$, $+5.8$] points. The two-scene comparison leaves the arrival effect uncertain despite the lower long-horizon prediction error. Prediction evaluates the entire observed future latent vector, whereas the planner needs the scores of near-tied candidates to preserve the ordering relevant to reaching a particular goal.
 
 \begin{table}[!htbp]
 \centering
@@ -384,18 +384,18 @@ RGB-D pose estimation requires sufficient visual correspondence. The failure cou
 \FloatBarrier
 \subsection{Limitations and next comparisons}
 
-The goals were generated from reachable paths in calibrated Habitat scenes. This setup uses simulated depth and odometry, and all results use development validation scenes. The reserved test split and real-robot performance remain unevaluated. The final XYT comparison uses one checkpoint, so its paired intervals quantify task-level uncertainty within the four scenes.
+The best XYT configuration correctly stopped on 21\% of the 400 paired tasks, with starting Euclidean distances of 1.47--1.76 m. The same-checkpoint comparison estimates the effect of stride policies in this short-range setting. The goals were generated from reachable paths in calibrated Habitat scenes. This setup uses simulated depth and odometry, and all results use development validation scenes. The reserved test split and real-robot performance remain unevaluated. The final XYT comparison uses one checkpoint, so its paired intervals quantify task-level uncertainty within the four scenes.
 
 The stride controller scores nominal candidate displacements even after the executor starts shortening them. The shared 20-move limit also gives short and original strides different distance budgets. A scorer that evaluates the commands actually executed would help assess this mismatch. A separate comparison holding the action library, RGB-D stopping rule, and movement budget fixed while replacing the learned endpoint scorer would isolate its contribution to navigation. Additional checkpoints and unseen test scenes would test generalization.
 
 
 \subsection{Reproducibility}
 \label{sec:reproducibility}
-The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/b9a79b9ce77cfc3bae3dc958b3fc55926b39608a/docs/evidence/model-configuration-2026-12-05}{configuration evidence bundle} contains the three original XYSC configuration files, their audited configuration and checkpoint hashes, and the source locations supporting the later XYT settings in Table~\ref{tab:training-configuration}. It records which XYT architecture and optimizer fields still require the resolved upstream configuration.
+The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/b9a79b9ce77cfc3bae3dc958b3fc55926b39608a/docs/evidence/model-configuration-2026-12-05}{configuration evidence bundle} contains the three original XYSC configuration files, their audited configuration and checkpoint hashes, and the source locations supporting the later XYT settings in Table~\ref{tab:training-configuration}. The XYT wrapper reads the encoder, predictor, training image size, optimizer, and SIGReg settings from Hydra in a separate upstream checkout. It saves the run configuration as \emph{config.yaml} beside the original Torch checkpoints. That file is absent from the shared archive, which contains the launch overrides and evaluation code. Table~\ref{tab:training-configuration} therefore lists settings established by those records. Recreating the exact training recipe requires the original run configuration.
 
 The archived \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/c117ed4f1450104822073f18b7db40571327dac0/docs/evidence/stop-experiments-2026-11-23/autonomous-stop}{XYSC first-stop audit} and \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/c117ed4f1450104822073f18b7db40571327dac0/docs/evidence/stop-experiments-2026-11-23/threshold-pilot}{paired threshold pilot} provide episode-level records, scene-bootstrap intervals, and scripts to reproduce the aggregate outcomes.
 
-The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3}{experiment-code snapshot} contains the data-processing, training, and evaluation entry points. The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/542c0a6b71198ace506ca4203fb5e87602a33263/report}{detailed experiment tables and figures} remain available in the archived report source. Reproduction also requires the Matterport3D assets, navigation meshes, checkpoints, and the resolved upstream XYT configuration.
+The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3}{experiment-code snapshot} contains the data-processing, training, and evaluation entry points. For detailed experiment tables and figures, see the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/542c0a6b71198ace506ca4203fb5e87602a33263/report}{archived report source}. Reproduction also requires the Matterport3D assets, navigation meshes, checkpoints, and the resolved upstream XYT configuration.
 
 
 \FloatBarrier
