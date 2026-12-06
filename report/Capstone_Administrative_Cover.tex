@@ -1,0 +1,29 @@
+% Administrative first page from the NYU Shanghai capstone report template.
+% https://www.overleaf.com/project/6b10113cb4671f7cb726f599
+\begingroup
+\thispagestyle{empty}
+\newcommand{\CapstoneCoverLine}[2]{%
+  \put(0,-\LenToUnit{#1bp}){%
+    \makebox[\paperwidth][c]{%
+      \parbox[b]{\dimexpr\paperwidth-2in\relax}{%
+        \centering\normalfont\rmfamily
+        \fontsize{12bp}{14bp}\selectfont #2\par
+      }%
+    }%
+  }%
+}
+\AddToShipoutPictureFG*{%
+  \AtPageUpperLeft{%
+    \CapstoneCoverLine{165.5}{\textbf{Evaluating LeWorldModel for Closed-Loop}}%
+    \CapstoneCoverLine{193.1}{\textbf{Image-Goal Navigation in Habitat}}%
+    \CapstoneCoverLine{269.6}{\CapstoneFirstOfficialName、\CapstoneSecondOfficialName}%
+    \CapstoneCoverLine{331.8}{Capstone Project}%
+    \CapstoneCoverLine{359.4}{submitted in partial fulfillment of the \CapstoneDegree\ degree}%
+    \CapstoneCoverLine{483.6}{NYU Shanghai}%
+    \CapstoneCoverLine{511.2}{\CapstoneDepartment}%
+    \CapstoneCoverLine{538.8}{\CapstoneAdvisor, advisor}%
+    \CapstoneCoverLine{672.3}{\CapstoneSubmissionDate}%
+  }%
+}
+\null\clearpage
+\endgroup
