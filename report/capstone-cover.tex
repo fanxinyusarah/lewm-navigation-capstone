@@ -1,0 +1,36 @@
+% Adapted from the school's updated administrative cover, project
+% 6b10113cb4671f7cb726f599, commit fa89ea4e6d8465a8a3a0e78fdd0a4f01acdc85be.
+% This sheet is additional to the original project title page.
+\input{Capstone_Cover_Details}
+\begingroup
+\thispagestyle{empty}
+\newcommand{\CapstoneCoverLine}[3]{%
+  \put(0,-\LenToUnit{#1bp}){%
+    \makebox[\paperwidth][c]{%
+      \parbox[b]{\dimexpr\paperwidth-2in\relax}{%
+        \centering\normalfont\rmfamily
+        \fontsize{#2bp}{14bp}\selectfont\color{black}#3\par
+      }%
+    }%
+  }%
+}
+\newcommand{\CapstoneCoverNote}[1]{\textcolor{red}{\textit{#1}}}
+\AddToShipoutPictureFG*{%
+  \AtPageUpperLeft{%
+    \CapstoneCoverLine{165.5}{12}{\textbf{Evaluating LeWorldModel for Closed-Loop}}%
+    \CapstoneCoverLine{193.1}{12}{\textbf{Image-Goal Navigation in Habitat}}%
+    \CapstoneCoverLine{269.6}{12}{\CapstoneOfficialNames}%
+    \CapstoneCoverLine{281.6}{10}{\CapstoneCoverNote{*For international students, use exactly the same name and format as shown on the passport.}}%
+    \CapstoneCoverLine{293.15}{10}{\CapstoneCoverNote{*For Chinese students, use the same Chinese characters as on the ID card.}}%
+    \CapstoneCoverLine{331.8}{12}{Capstone Project}%
+    \CapstoneCoverLine{359.4}{12}{submitted in partial fulfillment of the \CapstoneDegree\ degree}%
+    \CapstoneCoverLine{483.6}{12}{NYU Shanghai}%
+    \CapstoneCoverLine{511.2}{12}{\CapstoneDepartment}%
+    \CapstoneCoverLine{538.8}{12}{\CapstoneAdvisor}%
+    \CapstoneCoverLine{566.4}{12}{\CapstoneSecondReader}%
+    \CapstoneCoverLine{592.2}{10}{\CapstoneCoverNote{* Faculty names and format should be consistent with Albert.}}%
+    \CapstoneCoverLine{672.3}{12}{\CapstoneSubmissionDate}%
+  }%
+}
+\null\clearpage
+\endgroup

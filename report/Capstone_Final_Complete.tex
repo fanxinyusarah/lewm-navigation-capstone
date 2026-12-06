@@ -3,6 +3,9 @@
 \usepackage[a4paper,margin=25mm]{geometry}
 \usepackage{fontspec}
 \setmainfont{Times New Roman}
+\usepackage{xeCJK}
+\setCJKmainfont{FandolSong-Regular.otf}
+\usepackage{eso-pic,xcolor}
 \usepackage{setspace}
 \usepackage{graphicx}
 \graphicspath{{Graphics/}}
@@ -25,6 +28,7 @@
 
 \begin{document}
 \hypersetup{pageanchor=false}
+\input{capstone-cover}
 \begin{titlepage}
 \centering
 \vspace*{9mm}
@@ -37,7 +41,7 @@
 {\LARGE\bfseries Evaluating LeWorldModel for Closed-Loop Image-Goal Navigation in Habitat\par}
 \vfill
 {\large Xinyu Fan and Yuxuan Feng\par}
-{\large Supervisor Li Guo\par}
+{\large Supervisor: Prof.~Li Guo\par}
 \vspace{11mm}
 {\large Fall 2026\par}
 {\large December 2026\par}
@@ -58,7 +62,7 @@ We thank our supervisor, Li Guo, for guiding the experimental design and encoura
 \section*{Abstract}
 \addcontentsline{toc}{section}{Abstract}
 
-We evaluate how LeWorldModel (LeWM) contributes to image-goal navigation in Habitat, from providing visual features to predicting the outcomes of candidate actions. Adding frozen LeWM image features to a DINOv2 policy gave no consistent gain in arrival within 0.5 m. In a separate controller, four-step supervision reduced eight-step normalized prediction error from 0.670 to 0.604 without a consistent gain in closed-loop arrival, while supplying rendered candidate endpoints substantially improved a simulator-assisted diagnostic. Under a 0.5 m geodesic success rule, autonomous stopping became less reliable at longer start distances, and tightening the latent stopping threshold in a paired two-scene pilot reduced false stops at the cost of fewer correct stops. In a separate 12 cm Euclidean evaluation with shared RGB-D stopping, original, always-short, and image-triggered strides correctly stopped on 64, 79, and 84 of 400 paired tasks. The added benefit of image-triggered switching over always-short execution remained uncertain, and 294 of the 316 failures under image-triggered execution never entered the success radius.
+\input{Capstone_Abstract}
 
 \noindent\textbf{Keywords.} Image-goal navigation, latent world models, action conditioning, model predictive control, Habitat, RGB-D.
 
@@ -105,7 +109,7 @@ Last-Mile Embodied Visual Navigation separates exploration from local approach a
 \FloatBarrier
 \section{Solution}
 
-The methods share a preparation step: relative actions are aligned to images, and the simulator is calibrated against recorded observations. The direct feature policy uses those observations as inputs. The later XYT controller uses predicted features to score actions and a separate RGB-D rule to stop. The original XYSC CEM controller has its own training recipe and scene split. Sections~\ref{sec:xysc-stop-audit} and~\ref{sec:xysc-stop-threshold} describe its stopping protocol.
+The methods share a preparation step: relative actions are aligned to images, and the simulator is calibrated against recorded observations. The direct feature policy uses those observations as inputs. The later XYT controller uses predicted features to score actions and a separate RGB-D rule to stop. The original XYSC controller uses the cross-entropy method (CEM) to search action sequences and has its own training recipe and scene split. Sections~\ref{sec:xysc-stop-audit} and~\ref{sec:xysc-stop-threshold} describe its stopping protocol.
 
 \subsection{Data and action representation}
 
@@ -132,7 +136,7 @@ At inference we retain the three most recent observations and their two realized
 
 \FloatBarrier
 \subsection{Direct feature augmentation with a fixed action space}
-The feature-augmentation comparison uses a lightweight image-goal policy with frozen DINOv2-Small features~\cite{dinov2}. The input describes the current and goal RGB images using their embeddings, elementwise difference, and elementwise product. The augmented policy also receives the corresponding pair features from a frozen XYT B1 LeWM encoder trained for 10,000 updates. The baseline masks those additional coordinates. Both variants therefore retain the same architecture and available actions, with each encoder describing only the images already observed.
+The feature-augmentation experiment compares two lightweight image-goal policies built on frozen DINOv2-Small features~\cite{dinov2}. The input describes the current and goal RGB images using their embeddings, elementwise difference, and elementwise product. The augmented policy also receives the corresponding pair features from a frozen XYT B1 LeWM encoder trained for 10,000 updates. The baseline masks those additional coordinates. Both variants therefore retain the same architecture and available actions, with each encoder describing only the images already observed.
 
 We train the two policy variants for 15 epochs on the same 18,000 image pairs and use 4,000 held-out image pairs for offline validation. The training and validation splits contain 54 and seven distinct scenes, respectively. The offline target is the closest of six controller commands to the recorded relative motion, and the same three policy seeds are used for both variants. For the closed-loop comparison we evaluate 40 matched start and goal pairs in each of JF19kD82Mey and jtcxE69GiFV, taking up to 20 actions. The typical initial goal distance is approximately 1.56 m. The primary metric records whether the agent ever enters 0.5 m Euclidean distance during the rollout. We additionally report arrival within 0.12 m, with the simulator position used to score both distances and to terminate at the strict radius. This protocol evaluates the action policy under simulator-distance stopping. The paired bootstrap resamples tasks after averaging over the three policy seeds.
 
@@ -140,6 +144,7 @@ We train the two policy variants for 15 epochs on the same 18,000 image pairs an
 \subsection{Learning action-conditioned dynamics}
 
 \input{Capstone_Model_Definition}
+\input{Capstone_Training_Configuration}
 
 The matched rollout study covers seeds 3072, 1, and 2 for each condition, 10,000 optimizer updates per run, and training batches of 32. We keep the data and action representation constant across conditions so that a change in the auxiliary term can be examined at a fixed update budget. This is a comparison at a common stopping point in training, without assuming that the three objectives have converged equally. The XYT stride and RGB-D stopping intervention uses one frozen epoch-ten ordinary-B1 checkpoint, seed 3072, from this study. Its results therefore describe one trained navigation model, whereas the separate prediction and rollout-training comparisons average three independently trained models per condition.
 
@@ -445,6 +450,8 @@ A repeat of the study would set the radius, first-STOP rule, sampling unit, and 
 
 \subsection{Reproducibility}
 \label{sec:reproducibility}
+The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/b9a79b9ce77cfc3bae3dc958b3fc55926b39608a/docs/evidence/model-configuration-2026-12-05}{configuration evidence bundle} contains the three original XYSC configuration files, their audited configuration and checkpoint hashes, and the source locations supporting the later XYT settings in Table~\ref{tab:training-configuration}. It records which XYT architecture and optimizer fields still require the resolved upstream configuration.
+
 The archived XYSC stopping evidence includes episode tables, scene/seed/bin summaries, protocol and checkpoint identities, and source hashes. A standard-library Python script recomputes the aggregate rates, SPL, failure categories, and paired threshold transitions used here. The episode rows were also checked against the original raw results when this evidence was archived. The archive includes the scene-bootstrap intervals. It provides the episode summaries, with separate records for the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/c117ed4f1450104822073f18b7db40571327dac0/docs/evidence/stop-experiments-2026-11-23/autonomous-stop}{first-stop audit (Torch job 23904168)} and the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/c117ed4f1450104822073f18b7db40571327dac0/docs/evidence/stop-experiments-2026-11-23/threshold-pilot}{paired threshold pilot (Torch job 24159023)}.
 
 The experiment source and entry points are archived in the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3}{LeWM Navigation Capstone repository at commit de70f93}. The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/yf}{initial data and action-representation experiments} and the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/xf}{subsequent planning and closed-loop experiments} retain their respective configurations and launch scripts. The latter directory also links the feature-fusion comparison, the always-short evaluation, and the paired scoring script that reproduces the reported first-STOP counts and bootstrap intervals. Reproducing the simulator study requires the Matterport3D assets, navigation meshes, experiment checkpoints, resolved upstream LeWM model configurations, and numerical output archives in addition to the source.
@@ -453,12 +460,7 @@ The experiment source and entry points are archived in the \href{https://github.
 \FloatBarrier
 \section{Conclusion}
 
-We evaluated LeWorldModel first as a source of visual features and then as a predictor in a closed-loop Habitat controller. Adding frozen features to a DINOv2 policy provided no consistent gain at the primary 0.5 m arrival radius. Recursive supervision improved longer-horizon prediction, with no corresponding consistent increase in closed-loop arrival. In the matched simulator-assisted diagnostic, rendered endpoint images substantially improved arrival under the same candidate scorer. Together these results show why the usefulness of a representation for navigation must be judged from the decisions it supports.
-
-Autonomous navigation also depends on whether the robot approaches the goal and whether it recognizes arrival. In the original XYSC audit, correct stopping at a 0.5 m geodesic radius fell from 26.0\% at 1--2 m starts to 12.9\% at 2--4 m and 4.0\% at 4--8 m. The paired threshold pilot reduced false stops at stricter thresholds while correct stopping fell from 16.67\% to 14.44\% and 12.22\%. The additional timeouts explain why changing the trigger alone offered no improvement in completion in that pilot.
-
-In the separate XYT evaluation, one frozen checkpoint and a shared RGB-D rule yielded 64, 79, and 84 correct first STOPs across 400 paired tasks for original, always-short, and image-triggered strides. Shortening when visually triggered improved completion relative to the original stride. Its incremental benefit over taking short steps throughout remains uncertain. Most remaining failures never entered the 12 cm Euclidean goal radius. The measurements therefore point to approach planning and action-relevant prediction as priorities in this setting, alongside a stop decision evaluated on the same routes. Section~\ref{sec:reproducibility} links the experiment configurations and evidence.
-
+\input{Capstone_Conclusion}
 
 \FloatBarrier
 \phantomsection
