@@ -93,7 +93,7 @@ The earlier two-step planner was evaluated on 100 filtered starts and goals per 
 
 \begin{table}[!htbp]
 \centering
-\caption{Two-step closed-loop planner on 100 matched tasks per scene (Torch runs 23386574--23386575 and 23419365--23419366). Seed counts give the number of arrivals for each training seed. The final column reports cosine minus MSE scoring in 0.12 m arrival percentage points, with paired task-bootstrap 95\% intervals.}
+\caption{Two-step closed-loop planner on 100 matched tasks per scene. Seed counts give the number of arrivals for each training seed. The final column reports cosine minus MSE scoring in 0.12 m arrival percentage points, with paired task-bootstrap 95\% intervals.}
 \label{tab:budget}
 \begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xcccc}
 \toprule
@@ -115,7 +115,7 @@ To test whether a learned goal score could recover physical distances, an MLP wa
 
 \begin{table}[!htbp]
 \centering
-\caption{Offline goal-distance evaluation (Torch 23590756). The cosine score was used for ranking and the constant training mean yields no rank correlation.}
+\caption{Offline goal-distance evaluation. The cosine score was used for ranking and the constant training mean yields no rank correlation.}
 \label{tab:distances}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccc}
 \toprule
@@ -246,36 +246,36 @@ In Figure~\ref{fig:posemissing}, the robot passes within 0.2 cm of the target po
 \label{fig:posemissing}
 \end{figure}
 
-\FloatBarrier
-\subsection{Run index and evaluation units}
+\clearpage
+\subsection{Evaluation sample sizes}
 
 \begin{table}[!htbp]
 \centering
-\caption{Archived experiment identifiers used to trace the table and figure values. A row can reuse trajectories from another row, and evaluation sizes belong to their own protocols.}
+\caption{Sample sizes for the archived experiments. Some studies reuse trajectories, and each row reports the sampling unit for its own protocol.}
 \label{tab:runindex}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xll}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.43\linewidth}}
 \toprule
-Study & Torch job IDs & \shortstack{Evaluation size\\and unit}\\
+Study & Evaluation size and unit\\
 \midrule
-Matched raw losses and checkpoint audit & 23316905, 23677365 & 6 runs; 1,024 windows\\
-Two-step closed-loop score & 23386574--75, 23419365--66 & 100 tasks/scene; 2 scenes\\
-Fixed-state goal score and subgoal & 23386664--65, 23302752, 23302787 & 100 and 20 starts/scene\\
-Offline distance score & 23590756 & 2,000 image pairs; 7 scenes\\
-XYSC actual-stop audit & 23904168 & \shortstack[l]{420 starts; 1,260 model\\evaluations per mode}\\
-XYSC threshold pilot & 24159023 & \shortstack[l]{60 starts; 180 model\\evaluations per threshold}\\
-Direct feature augmentation & 24395419--21 & 40 tasks/scene; 2 scenes\\
-Feature-policy short-stride replay & 24603423, 24603425 & 40 tasks/scene before filtering\\
-Matched four-step training and scoring & 24604090, 24710353--58 & 9 models; 40 tasks/scene\\
-Simulator endpoint diagnostics & 24755727, 24755729 & 40 tasks/scene; 2 scenes\\
-Direct terminal heads & 24795499--24795501 & 40 tasks/scene; 2 scenes\\
-Learned rank and precision & 24843844--46 & 40 tasks/scene before filtering\\
-Learned and geometric STOP cues & 24936197, 25004492--94 & 100 traces/scene; 2 scenes\\
-ORB fallback & 25056908 & 100 traces/scene; 2 scenes\\
-Final matched RGB-D and stride runs & 25059814, 25078498, 25083775 & 100 tasks/scene; 4 scenes\\
-RGB replay for illustration & 25395173, 25396495 & Selected archived routes\\
+Matched raw losses and checkpoint audit & 6 runs; 1,024 windows\\
+Two-step closed-loop score & 100 tasks/scene; 2 scenes\\
+Fixed-state goal score and subgoal & 100 and 20 starts/scene\\
+Offline distance score & 2,000 image pairs; 7 scenes\\
+XYSC actual-stop audit & 420 starts; 1,260 model evaluations per mode\\
+XYSC threshold pilot & 60 starts; 180 model evaluations per threshold\\
+Direct feature augmentation & 40 tasks/scene; 2 scenes\\
+Feature-policy short-stride replay & 40 tasks/scene before filtering\\
+Matched four-step training and scoring & 9 models; 40 tasks/scene\\
+Simulator endpoint diagnostics & 40 tasks/scene; 2 scenes\\
+Direct terminal heads & 40 tasks/scene; 2 scenes\\
+Learned rank and precision & 40 tasks/scene before filtering\\
+Learned and geometric STOP cues & 100 traces/scene; 2 scenes\\
+ORB fallback & 100 traces/scene; 2 scenes\\
+Final matched RGB-D and stride runs & 100 tasks/scene; 4 scenes\\
+RGB replay for illustration & Selected archived routes\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The original project records document the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/yf/results}{action-representation sweep}, the \href{https://github.com/yf2685-beep/embodied-world-model-navigation/tree/results/feature-loss-2026-11-13/nav/results/sim}{November 13 simulator experiments}, and the \href{https://github.com/yf2685-beep/embodied-world-model-navigation/blob/results/feature-loss-2026-11-13/nav/results/stage6/stage6_epochs.md}{XYSC per-epoch diagnostics}. The run identifiers connect the plots to the numerical traces and the qualitative examples to their original tasks. The final matched RGB-D replication and its always-short control completed on 29 November 2026. The report replays on 2 December regenerated observations along archived tasks and verified their starting history, goal image, positions and realized actions.
+The original project records document the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/yf/results}{action-representation sweep}, the \href{https://github.com/yf2685-beep/embodied-world-model-navigation/tree/results/feature-loss-2026-11-13/nav/results/sim}{November 13 simulator experiments}, and the \href{https://github.com/yf2685-beep/embodied-world-model-navigation/blob/results/feature-loss-2026-11-13/nav/results/stage6/stage6_epochs.md}{XYSC per-epoch diagnostics}. The archived traces connect the plots to the underlying measurements and the qualitative examples to their original tasks. The final matched RGB-D replication and its always-short control completed on 29 November 2026. The report replays on 2 December regenerated observations along archived tasks and verified their starting history, goal image, positions and realized actions.
 \FloatBarrier
