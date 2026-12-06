@@ -5,7 +5,6 @@
 \setmainfont{Times New Roman}
 \usepackage{xeCJK}
 \setCJKmainfont{FandolSong-Regular.otf}
-\usepackage{eso-pic,xcolor}
 \usepackage{setspace}
 \usepackage{graphicx}
 \graphicspath{{Graphics/}}
@@ -29,24 +28,6 @@
 \begin{document}
 \hypersetup{pageanchor=false}
 \input{capstone-cover}
-\begin{titlepage}
-\centering
-\vspace*{9mm}
-\IfFileExists{Graphics/nyush-logo.jpeg}{\includegraphics[width=0.58\textwidth]{Graphics/nyush-logo.jpeg}\par\vspace{14mm}}{\IfFileExists{nyush-logo.jpeg}{\includegraphics[width=0.58\textwidth]{nyush-logo.jpeg}\par\vspace{14mm}}{\vspace{12mm}}}
-{\Large NYU Shanghai\par}
-{\large Computer Science Capstone\par}
-\vspace{18mm}
-{\large\bfseries Final Report\par}
-\vspace{10mm}
-{\LARGE\bfseries Evaluating LeWorldModel for Closed-Loop Image-Goal Navigation in Habitat\par}
-\vfill
-{\large Xinyu Fan and Yuxuan Feng\par}
-{\large Supervisor: Prof.~Li Guo\par}
-\vspace{11mm}
-{\large Fall 2026\par}
-{\large December 2026\par}
-\vspace*{8mm}
-\end{titlepage}
 
 \pagenumbering{roman}
 \hypersetup{pageanchor=true}

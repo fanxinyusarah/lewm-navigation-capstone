@@ -1,36 +1,43 @@
-% Adapted from the school's updated administrative cover, project
-% 6b10113cb4671f7cb726f599, commit fa89ea4e6d8465a8a3a0e78fdd0a4f01acdc85be.
-% This sheet is additional to the original project title page.
+% The original logo cover also carries the required administrative details.
 \input{Capstone_Cover_Details}
-\begingroup
-\thispagestyle{empty}
-\newcommand{\CapstoneCoverLine}[3]{%
-  \put(0,-\LenToUnit{#1bp}){%
-    \makebox[\paperwidth][c]{%
-      \parbox[b]{\dimexpr\paperwidth-2in\relax}{%
-        \centering\normalfont\rmfamily
-        \fontsize{#2bp}{14bp}\selectfont\color{black}#3\par
-      }%
-    }%
-  }%
+\begin{titlepage}
+\centering
+\setstretch{1.2}
+\vspace*{10mm}
+\IfFileExists{Graphics/nyush-logo.jpeg}{%
+  \includegraphics[width=0.58\textwidth]{Graphics/nyush-logo.jpeg}\par
+}{%
+  \IfFileExists{nyush-logo.jpeg}{%
+    \includegraphics[width=0.58\textwidth]{nyush-logo.jpeg}\par
+  }{}%
 }
-\newcommand{\CapstoneCoverNote}[1]{\textcolor{red}{\textit{#1}}}
-\AddToShipoutPictureFG*{%
-  \AtPageUpperLeft{%
-    \CapstoneCoverLine{165.5}{12}{\textbf{Evaluating LeWorldModel for Closed-Loop}}%
-    \CapstoneCoverLine{193.1}{12}{\textbf{Image-Goal Navigation in Habitat}}%
-    \CapstoneCoverLine{269.6}{12}{\CapstoneOfficialNames}%
-    \CapstoneCoverLine{281.6}{10}{\CapstoneCoverNote{*For international students, use exactly the same name and format as shown on the passport.}}%
-    \CapstoneCoverLine{293.15}{10}{\CapstoneCoverNote{*For Chinese students, use the same Chinese characters as on the ID card.}}%
-    \CapstoneCoverLine{331.8}{12}{Capstone Project}%
-    \CapstoneCoverLine{359.4}{12}{submitted in partial fulfillment of the \CapstoneDegree\ degree}%
-    \CapstoneCoverLine{483.6}{12}{NYU Shanghai}%
-    \CapstoneCoverLine{511.2}{12}{\CapstoneDepartment}%
-    \CapstoneCoverLine{538.8}{12}{\CapstoneAdvisor}%
-    \CapstoneCoverLine{566.4}{12}{\CapstoneSecondReader}%
-    \CapstoneCoverLine{592.2}{10}{\CapstoneCoverNote{* Faculty names and format should be consistent with Albert.}}%
-    \CapstoneCoverLine{672.3}{12}{\CapstoneSubmissionDate}%
-  }%
+\vspace{12mm}
+{\Large NYU Shanghai\par}
+\vspace{2mm}
+{\large Computer Science Capstone\par}
+
+\vspace{19mm}
+{\large\bfseries Final Report\par}
+\vspace{8mm}
+{\LARGE\bfseries
+  Evaluating LeWorldModel for Closed-Loop\\[2mm]
+  Image-Goal Navigation in Habitat\par
 }
-\null\clearpage
-\endgroup
+
+\vfill
+{\large \CapstoneFirstAuthor\qquad \CapstoneSecondAuthor\par}
+\vspace{7mm}
+{\CapstoneDepartment\par}
+\vspace{1mm}
+{Submitted in partial fulfillment of the \CapstoneDegree\ degree\par}
+\vspace{5mm}
+{Advisor: \CapstoneAdvisor\par}
+\vspace{1mm}
+{\CapstoneSecondReader\par}
+
+\vfill
+{Fall 2026\par}
+\vspace{1mm}
+{\CapstoneSubmissionDate\par}
+\vspace*{8mm}
+\end{titlepage}
