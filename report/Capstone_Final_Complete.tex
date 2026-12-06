@@ -138,7 +138,7 @@ The simulator converts the recorded world frame into Habitat coordinates before 
 
 Illumination differences between the rendered images and the recorded observations affect the encoder even when the camera pose is correct. A channelwise affine RGB transform was fitted on matched observations from a training scene and applied unchanged to evaluation renders. In a held-out visual alignment check on three sampled trajectories, the matched pose images had median grayscale correlations of 0.933, 0.939, and 0.962. This check supports relative alignment on those images. It leaves open whether brightness, texture detail, and action timing are equally representative of the training distribution across all scenes.
 
-Figure~\ref{fig:calibration} shows same-pose appearance differences before and after the training-fitted color transform. Figure~\ref{fig:scenes} gives representative camera views from the four buildings used for the matched stopping comparison.
+Figure~\ref{fig:calibration} shows same-pose appearance differences before and after the training-fitted color transform.
 
 \begin{figure}[!htbp]
 \centering
@@ -147,12 +147,6 @@ Figure~\ref{fig:calibration} shows same-pose appearance differences before and a
 \label{fig:calibration}
 \end{figure}
 
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=0.98\linewidth]{capstone_habitat_scenes.png}
-\caption{Example Habitat camera views from the four validation buildings. The top row contains archived raw-render scene samples. The bottom row shows calibrated starting observations from the selected evaluation tasks in the two replication scenes.}
-\label{fig:scenes}
-\end{figure}
 
 The motion interface applies a signed turn and then a forward displacement. A separate motion check over 100 randomized headings per scene found median yaw values at the requested values of minus 10, zero, and plus 10 degrees. Under commands for 0.2 m, some actual moves were shortened by the navigation mesh. Depending on the condition, 7\% to 11\% fell below 0.18 m. A shortened motion can result from the geometry of the traversable area and is not automatically proof that the model selected a collision. We report the physical consequences of those constraints separately from prediction quality.
 
@@ -195,37 +189,16 @@ We compute paired changes in correct-stop frequency by resampling the 100 task p
 To isolate endpoint information, the simulator evaluates each candidate sequence and renders the image at its endpoint. We encode that image and apply the same goal score and candidate library used for the predicted endpoints. This diagnostic supplies observations of outcomes the deployed controller would have to predict. The comparison measures the controller's sensitivity to the endpoint information available to the latent goal scorer.
 
 
-
-
 \FloatBarrier
 \section{Results and Discussion}
 
 \input{Capstone_Protocol_Overview}
 
 \subsection{Do frozen LeWM features help an action policy?}
-The direct augmentation changes how an otherwise matched policy encodes the image pair. Across three policy seeds, offline command accuracy was 50.30\% with DINOv2 and 50.45\% with DINOv2 plus LeWM. Mean class recall rose from 32.78\% to 35.56\%, and turn classification accuracy rose from 58.76\% to 60.15\%. These are measurements of recorded command classification in offline image pairs.
+Adding frozen LeWM features to DINOv2 changed mean offline command accuracy from 50.30\% to 50.45\% on 4,000 held-out image pairs across three policy seeds. Mean class recall rose from 32.78\% to 35.56\% and turn accuracy from 58.76\% to 60.15\%.
 
-\begin{table}[!htbp]
-\centering
-\caption{Offline six-command classification on 4,000 held-out image pairs. Mean recall averages across command classes.}
-\label{tab:offlinefusion}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xcccc}
-\toprule
-Policy & Seed & Accuracy & Mean recall & Turn accuracy\\
-\midrule
-DINOv2 & 3072 & 49.72\% & 32.74\% & 57.85\%\\
-DINOv2 & 1 & 51.17\% & 33.87\% & 59.35\%\\
-DINOv2 & 2 & 50.00\% & 31.75\% & 59.07\%\\
-DINOv2 & Mean & 50.30\% & 32.78\% & 58.76\%\\
-DINOv2 + LeWM & 3072 & 51.07\% & 35.33\% & 60.62\%\\
-DINOv2 + LeWM & 1 & 50.98\% & 36.33\% & 60.40\%\\
-DINOv2 + LeWM & 2 & 49.30\% & 35.02\% & 59.43\%\\
-DINOv2 + LeWM & Mean & 50.45\% & 35.56\% & 60.15\%\\
-\bottomrule
-\end{tabularx}
-\end{table}
 
-The navigation comparison gives a different picture (Table~\ref{tab:fusion}). At 0.5 m, arrival fell in JF19kD82Mey and changed little in jtcxE69GiFV. With a 0.12 m radius, the measured rates increased in both scenes, with wide intervals. Every scene-level paired interval at both radii includes zero. The direct feature comparison therefore gives no consistent navigation gain for the tested policy, encoder, and short-range tasks. Arrival is measured along the trajectory, with simulator termination at the stricter radius. The controller experiments below test a second use for LeWM: ranking prospective actions using predicted future observations.
+Across both scenes and both radii, the paired arrival intervals include zero (Table~\ref{tab:fusion}). The primary 0.50 m estimates were $-9.2$ percentage points in JF19kD82Mey and $+0.8$ in jtcxE69GiFV. The feature augmentation yielded no consistent gain for the tested policy. We next test whether predicted future observations help a controller select actions.
 
 
 \begin{table}[!htbp]
@@ -383,7 +356,7 @@ Total & 84 & 294 & 20 & 2\\
 \end{tabularx}
 \end{table}
 
-Figures~\ref{fig:rgbreplay} and~\ref{fig:topdown} show three exact examples from the matched evaluation. The replay regenerated each archived goal image and initial history, checked against their hashes, and reproduced every logged pose and realized action. The correct-stop case in Z6MFQCViBuw demonstrates a successful stop with the image-triggered policy. The original and always-short runs reached minimum distances of 15.2 cm and 15.1 cm in that task. In the sKLMLpTHeUy premature-stop example the first stop was issued at 12.1 cm, followed by a state at 7.6 cm on the diagnostic continuation. The no-arrival example came within 25.6 cm before moving farther from the goal.
+Figures~\ref{fig:rgbreplay} and~\ref{fig:topdown} show a correct stop, a premature stop, and a route that never arrives. The replay checked the original goal image and initial history and reproduced the logged poses and actions. In the premature-stop case the controller stopped at 12.1 cm. The diagnostic continuation reached 7.6 cm, illustrating an opportunity lost by stopping one move early.
 
 \begin{figure}[!htbp]
 \centering
@@ -399,43 +372,27 @@ Figures~\ref{fig:rgbreplay} and~\ref{fig:topdown} show three exact examples from
 \label{fig:topdown}
 \end{figure}
 
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=0.98\linewidth]{capstone_fig_5.png}
-\caption{Example image-triggered routes in sKLMLpTHeUy. The left trace includes a premature STOP and the unexecuted continuation used for diagnosis. The right trace remains outside the success radius after 20 movements.}
-\label{fig:cap5}
-\end{figure}
 
 \FloatBarrier
-The example trajectories illustrate why the first STOP decision and the full-trace minimum must both be retained. On the early-stop example, a range estimate just below the threshold terminates the route when the actual distance is still just above it. One more move on the trace brings the agent inside the radius. On the example without arrival, the controller makes useful progress for part of the route and then remains beyond the success boundary. Altering the stop estimate on that route cannot produce a valid position. These examples explain the outcome definitions and illustrate distinct failure modes. They are selected cases and do not estimate how common any visual pattern is across buildings.
 
-The RGB-D rule also depends on the presence of matchable local structure. Viewing surfaces from a different orientation, looking past the target, or seeing largely textureless regions can reduce the number of correspondences. The logged pose acceptance and full-trace distance let us identify opportunities without assigning every missing estimate to a single environmental cause. On the initial two scenes, a stop rule using only latent similarity correctly stopped on seven of the image-triggered routes, compared with 45 using the depth-based estimator. This comparison concerns those routes and the chosen thresholds. It does not establish superiority to every method for inferring range from RGB.
+
+RGB-D pose estimation requires sufficient visual correspondence. The failure counts identify when the robot entered the radius without an accepted estimate. The estimates alone cannot identify which property of the image caused each failed match.
 
 \FloatBarrier
-\subsection{Scope and implications}
+\subsection{Limitations and next comparisons}
 
-The experiments place the limits of this system at several points. The DINOv2 policy had access to a second image representation without showing a consistent arrival gain. In the planning controller, lower long-horizon feature error similarly gave no consistent gain in arrival. Supplying rendered endpoints substantially improved the simulator-assisted comparison with the same goal scorer and library. That result supports measuring the physical consequences of the selected action alongside average prediction error.
+The goals were generated from reachable paths in calibrated Habitat scenes. This setup uses simulated depth and odometry, and all results use development validation scenes. The reserved test split and real-robot performance remain unevaluated. The final XYT comparison uses one checkpoint, so its paired intervals quantify task-level uncertainty within the four scenes.
 
-The stopping studies identify two distinct failure mechanisms. In the original XYSC setting, early latent triggers ended some routes that later reached the goal on their paired diagnostic continuations. Tightening the trigger increased timeouts, including among routes that reached the goal radius. In the XYT setting, the 12 cm criterion more often exposed trajectories that never came close enough to stop correctly. With the RGB-D rule held fixed, changing execution length increased correct stopping relative to the original stride. The comparisons use separate scene assignments, controllers, checkpoints, and distance criteria. Each estimate applies to its own matched protocol.
-
-The approach results concern calibrated, short-range simulation. The goals are reachable by construction, the camera and depth are simulated, and the controller uses simulator-derived odometry. A straight-line radius can differ from the shortest traversable path. On a physical robot, calibration error, actuator lag, slip, and missing depth could change both the route and the stop estimate. The four XYT scenes share the same data source and evaluation design. The paired intervals describe variation over the evaluated tasks with one checkpoint, so additional seeds and independent scenes are needed to establish how the effect generalizes.
-
-Stride changes in the XYT evaluation affect realized execution. The candidate scorer continues to evaluate the original nominal library while the executor scales the selected forward displacement by 0.4. The policies share a fixed number of decisions and cover different nominal distances. A longer budget or farther starting goals could change the cost of taking short steps throughout. Rescoring candidates for their actual shorter displacements would test an additional change to planning.
-
-\subsection{Comparisons that remain open}
-
-A matched control that replaces the learned endpoint scorer while keeping the RGB-D stopping rule and controller budget would measure the contribution of the predictor directly. The large number of routes that never enter the goal radius makes candidate feasibility, obstacle-aware costs, and longer-range subgoals natural targets for tests of approach. Assessing them would require both physical progress and correct first-STOP measurements. A locked test split and more training seeds would extend the present validation evidence.
-
-A repeat of the study would set the radius, first-STOP rule, sampling unit, and motion budget before collecting results. Keeping resolved configurations, checkpoint identifiers, and complete traces together would make comparisons easier to verify. Fixed-window reevaluation, rendered endpoint substitution, and the always-short control would be early tests because they isolate different reasons that loss and arrival may move independently.
+The stride controller scores nominal candidate displacements even after the executor starts shortening them. The shared 20-move limit also gives short and original strides different distance budgets. A scorer that evaluates the commands actually executed would help assess this mismatch. A separate comparison holding the action library, RGB-D stopping rule, and movement budget fixed while replacing the learned endpoint scorer would isolate its contribution to navigation. Additional checkpoints and unseen test scenes would test generalization.
 
 
 \subsection{Reproducibility}
 \label{sec:reproducibility}
 The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/b9a79b9ce77cfc3bae3dc958b3fc55926b39608a/docs/evidence/model-configuration-2026-12-05}{configuration evidence bundle} contains the three original XYSC configuration files, their audited configuration and checkpoint hashes, and the source locations supporting the later XYT settings in Table~\ref{tab:training-configuration}. It records which XYT architecture and optimizer fields still require the resolved upstream configuration.
 
-The archived XYSC stopping evidence includes episode tables, scene/seed/bin summaries, protocol and checkpoint identities, and source hashes. A standard-library Python script recomputes the aggregate rates, SPL, failure categories, and paired threshold transitions used here. The episode rows were also checked against the original raw results when this evidence was archived. The archive includes the scene-bootstrap intervals. It provides the episode summaries, with separate records for the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/c117ed4f1450104822073f18b7db40571327dac0/docs/evidence/stop-experiments-2026-11-23/autonomous-stop}{first-stop audit} and the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/c117ed4f1450104822073f18b7db40571327dac0/docs/evidence/stop-experiments-2026-11-23/threshold-pilot}{paired threshold pilot}.
+The archived \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/c117ed4f1450104822073f18b7db40571327dac0/docs/evidence/stop-experiments-2026-11-23/autonomous-stop}{XYSC first-stop audit} and \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/c117ed4f1450104822073f18b7db40571327dac0/docs/evidence/stop-experiments-2026-11-23/threshold-pilot}{paired threshold pilot} provide episode-level records, scene-bootstrap intervals, and scripts to reproduce the aggregate outcomes.
 
-The experiment source and entry points are archived in the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3}{LeWM Navigation Capstone repository at commit de70f93}. The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/yf}{initial data and action-representation experiments} and the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/xf}{subsequent planning and closed-loop experiments} retain their respective configurations and launch scripts. The latter directory also links the feature-fusion comparison, the always-short evaluation, and the paired scoring script that reproduces the reported first-STOP counts and bootstrap intervals. Reproducing the simulator study requires the Matterport3D assets, navigation meshes, experiment checkpoints, resolved upstream LeWM model configurations, and numerical output archives in addition to the source.
+The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3}{experiment-code snapshot} contains the data-processing, training, and evaluation entry points. The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/542c0a6b71198ace506ca4203fb5e87602a33263/report}{detailed experiment tables and figures} remain available in the archived report source. Reproduction also requires the Matterport3D assets, navigation meshes, checkpoints, and the resolved upstream XYT configuration.
 
 
 \FloatBarrier

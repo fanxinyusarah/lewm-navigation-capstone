@@ -1,11 +1,11 @@
 \subsection{Can XYSC B1 stop reliably on its own?}
 \label{sec:xysc-stop-audit}
 
-The earlier CEM evaluation scored the first trigger while running a separate continuation. Here the first trigger ends the episode even when the predicted arrival is wrong. The 23 November audit uses the original frozen XYSC B1 epoch-10 checkpoints for seeds 3072, 1, and 2. Seven validation scenes supply 420 distinct start--goal pairs, with 140 per initial geodesic-distance bin. Running three models gives 420 model evaluations per bin and 1,260 per termination mode. A matched diagnostic continuation gives 2,520 traces across the two modes.
+The first latent STOP trigger ends the episode in this audit. We use the three frozen XYSC B1 checkpoints on 420 distinct start--goal pairs from seven validation scenes, with 140 pairs in each distance bin. This gives 420 model evaluations per bin and 1,260 per termination mode. A matched diagnostic continuation measures whether a trajectory could reach the goal after an early STOP.
 
-The controller stops when the cosine distance between the current actual image encoding and the goal encoding is at most the model's original training-calibrated threshold. Correct stopping requires geodesic distance strictly below 0.5 m at that first STOP. CEM uses a three-step horizon, 300 samples, 30 elites, three iterations, and cosine goal cost; the executor uses turn--straight--turn motion. The decision budget is $\lceil 2d_0/0.294\rceil+10$, where $d_0$ is the initial geodesic distance in meters. Episode-specific planner randomness is paired across modes. The original thresholds are approximately 0.07249, 0.08806, and 0.16981 for seeds 3072, 1, and 2, respectively. They were calibrated in JF19kD82Mey under the original XYSC scene split, which differs from the later XYT split. No threshold is selected using these audit outcomes, and no model is retrained.
+The controller stops when current-to-goal latent cosine distance meets its training-calibrated threshold. Success requires a geodesic distance below 0.50 m at that first STOP. We use the original three-step CEM search and turn--straight--turn executor with a distance-dependent decision budget (Appendix~\ref{sec:historical-cem}). Planner randomness is paired across the two termination modes.
 
-Success weighted by path length (SPL) combines completion with path efficiency. A failed episode contributes zero; a successful episode is weighted by the shortest-path distance divided by the larger of that distance and its executed path length. In this audit, success means actual correct stopping at the first trigger.
+Success weighted by path length (SPL) gives failed episodes zero weight and discounts successful episodes by the ratio of shortest to actual path length, capped at one.
 
 \begin{table}[!htbp]
 \centering
@@ -23,17 +23,13 @@ Success weighted by path length (SPL) combines completion with path efficiency. 
 \end{tabularx}
 \end{table}
 
-The most frequent failure in each distance bin is a timeout (Table~\ref{tab:xysc-stop-audit}). In order of increasing start distance, 150, 232, and 316 evaluations time out without ever reaching the goal radius. Another 38, 23, and 3 enter it and time out afterward. False stops occur before any arrival in 123, 109, and 82 evaluations, and after an arrival and departure in 0, 2, and 2. At 4--8 m these outcomes point to an approach problem even if the controller could avoid every premature stop.
-
-Correct-stop rates have cross-seed population standard deviations of 3.52, 0.58, and 1.21 percentage points. The archived approximate 95\% intervals from resampling whole scenes are [19.3, 34.8]\%, [8.1, 17.9]\%, and [2.4, 5.7]\%, respectively. These intervals and seed deviations describe different sources of variation; only seven scenes support the scene intervals.
-
-With diagnostic continuation enabled, 53.1\%, 34.0\%, and 16.2\% of evaluations enter the goal radius across the three bins. In 76, 64, and 46 evaluations, respectively, the autonomous controller falsely stops before the point where its paired continuation first reaches the goal. The diagnostic evaluator also exits after a fixed continuation beyond arrival. In one 2--4 m case, that exit occurs before the autonomous run would stop correctly, giving 53 correct first triggers in diagnostic mode and 54 in autonomous mode. The 24.8\% correct first-trigger rate in the November 13 study and the 26.0\% correct-stop rate in this audit describe separate evaluations of the frozen models.
+Timeout is the most frequent outcome in every distance bin (Table~\ref{tab:xysc-stop-audit}). For 4--8 m starts, 316 of the 420 evaluations timed out without entering the goal radius. At the same time, premature stops truncated routes that later reached on their matched continuations: 76, 64, and 46 evaluations in increasing start-distance order. Scene-bootstrap 95\% intervals for correct STOP are [19.3, 34.8]\%, [8.1, 17.9]\%, and [2.4, 5.7]\%. These results show both an approach problem and a stopping problem within this protocol.
 
 \FloatBarrier
 \subsection{What changes when the latent STOP threshold is tightened?}
 \label{sec:xysc-stop-threshold}
 
-The paired pilot asks whether requiring a closer latent match can recover correct stops lost to premature termination. Each frozen model is evaluated at $1.0\tau$, $0.75\tau$, and $0.50\tau$ on 60 shared starts from ARNzJeq3xxb and EU6Fwq7SyZv. This gives 180 model evaluations per threshold and 540 overall. The starts, models, planner randomness, CEM settings, executor, and budget are fixed. The correct-stop label still requires a geodesic distance below 0.5 m at the actual first STOP. The baseline is the original threshold rerun on this pilot sample.
+We reran each model on 60 shared starts in two validation scenes at its original threshold and at $0.75\tau$ and $0.50\tau$. Only the threshold changes. Each condition evaluates 180 model episodes under the same geodesic success rule and first-STOP termination.
 
 \begin{table}[!htbp]
 \centering
@@ -51,6 +47,6 @@ $0.50\tau$ & 22 (12.22\%) & 28 (15.56\%) & 130 (72.22\%) & 25.00\% & 0.1153\\
 \end{tabularx}
 \end{table}
 
-Tightening the threshold reduces false stopping but also lowers correct stopping and SPL (Table~\ref{tab:xysc-stop-threshold}). At $0.75\tau$, one original false stop becomes a success and five become timeouts, while five original successes become timeouts: a net loss of four successes. At $0.50\tau$, two false stops become successes and thirteen become timeouts, while ten original successes become timeouts: a net loss of eight. All 107 original timeouts remain timeouts under both stricter rules. At half threshold, ever reaching increases from 37 to 45 evaluations, yet reaching and then timing out rises from 6 to 22. More opportunities to arrive do not guarantee recognition of arrival.
+Tightening the threshold reduced false stops, but it also lowered correct stops and SPL (Table~\ref{tab:xysc-stop-threshold}). At half threshold, 45 evaluations ever entered the goal radius compared with 37 at the original threshold. Reaching and then timing out rose from 6 to 22. A stricter trigger can let more routes reach the goal while making it harder to recognize arrival.
 
-Both stricter variants have lower correct-stop rates when the pilot is aggregated by each seed and by each scene. This two-scene comparison supports retaining the original threshold as the baseline for the frozen XYSC models. The latent stopping score is computed from actual current and goal observations. Future predictions enter candidate selection, so changing the threshold isolates a decision made after motion. The next experiment uses a different controller and tests the effect of changing motion length with the stopping signal held fixed.
+Both stricter variants also had lower correct-stop rates when aggregated separately by scene and seed. The tested threshold multipliers offered no completion gain in this two-scene pilot.

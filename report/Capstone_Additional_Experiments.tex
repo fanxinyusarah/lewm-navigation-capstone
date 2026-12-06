@@ -2,14 +2,14 @@
 \appendix
 \section{Additional experiments}
 \label{sec:additional}
-These experiments document how the final controller was selected. They use different sets of tasks, prediction horizons, and sources of stopping information. Each table names its evaluation unit and indicates where simulator information enters. JF and jtcx abbreviate JF19kD82Mey and jtcxE69GiFV throughout.
+The appendix retains the detailed loss curves, the initial XYSC navigation comparison, and the supplementary controls behind the final stride evaluation. JF and jtcx abbreviate JF19kD82Mey and jtcxE69GiFV.
 
 \FloatBarrier
 \subsection{Action encodings and optimization}
 
-An early action-encoding sweep tested six choices with three seeds and 500 updates per condition: XY translation; XYT translation and a signed turn; XYSC translation and sine and cosine of the turn; discrete motion classes; binned displacement and rotation; and concatenated continuous and discrete features. This screening used different targets and losses for the representation-specific auxiliary heads. Later matched comparisons used XYT for the simulator controller and changed one training factor at a time. Table~\ref{tab:actionreps} reports the separate stride-eight sweep of three continuous encodings.
+An initial sweep compared six action encodings at 500 updates across three seeds per encoding. In a separate matched early pilot, continuous increments, discrete commands, and composed waypoints all failed to outperform copying the last latent on the unseen-scene split. A \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/blob/542c0a6b71198ace506ca4203fb5e87602a33263/yf/docs/EXPERIMENT_PLAN.md}{separate L1 ablation} improved prediction relative to copy-last but reduced effective rank and minimum per-dimension latent variation. We retained MSE for the main experiments.
 
-Figure~\ref{fig:fullloss} shows the logged training and validation curves from the original matched 10,000-update study, in which both arms used inverse-dynamics supervision. The reported two-step error contributed to the optimized objective only in the two-step arm. Total training loss fell as the inverse term declined, while training and validation prediction MSE were lowest early in the runs and higher late. Table~\ref{tab:checkpointfull} separately reports reevaluation of saved checkpoints on a fixed set of 1,024 validation windows. Between epochs 3 and 10 in that reevaluation, the ordinary B1 model's one-step copy-last error rose from 0.0373 to 0.1201 and its raw prediction error rose from 0.0352 to 0.0636. The prediction-to-copy ratio fell from 0.944 to 0.529. The two-step arm showed the same pattern. These measurements show that temporal separation in the learned representation and action reliance changed during optimization. SIGReg is a regularizer on this representation, and its values depend on the batches used for estimation. No KL loss was used in this study.
+Figure~\ref{fig:fullloss} reports logged losses for the matched 10,000-update XYT runs. Both arms use inverse-dynamics supervision, and only the two-step arm optimizes its recursive loss. Table~\ref{tab:checkpointfull} reports a separate fixed-window reevaluation of the same runs. Raw prediction error rose late in training as the copy-last error rose faster. SIGReg regularizes the representation, and its value depends on the batch used to estimate it. These runs did not include a KL loss.
 
 \begin{figure}[!htbp]
 \centering
@@ -38,14 +38,15 @@ Two-step B1 & 10 & 0.0627 & 0.1073 & 0.0727 & 0.584 & 102.3\%\\
 \end{tabularx}
 \end{table}
 
-Our separate XYSC per-epoch diagnostic used a different training recipe. In its inverse-dynamics condition, from epoch 7 to 10 the logged prediction loss changed from 0.0833 to 0.0812, while the one-step prediction-to-copy ratio changed from 0.6282 to 0.6137 and eight-step normalized MSE changed from 0.9317 to 0.9199. Effective rank changed from 21.34 to 21.82 over those same epochs. These are late-training changes measured in the team's XYSC run. Together with the XYT audit, they show why a comparison of convergence should report the action encoding, training protocol and metric used.
+The independently trained XYSC models use a separate loss scale and recipe. From epoch 7 to 10 their B1 one-step prediction-to-copy ratio changed from 0.6282 to 0.6137 and effective rank from 21.34 to 21.82. The \href{https://github.com/yf2685-beep/embodied-world-model-navigation/blob/results/feature-loss-2026-11-13/nav/results/stage6/stage6_epochs.md}{XYSC per-epoch diagnostics} give the full comparison.
 
 \FloatBarrier
 \subsection{Seven-scene CEM-MPC study}
+\label{sec:historical-cem}
 
-The November 13 evaluation established the historical comparison between B1, base, and random search. Sections~\ref{sec:xysc-stop-audit} and~\ref{sec:xysc-stop-threshold} follow with actual first-STOP and paired threshold results under their respective protocols.
+The \href{https://github.com/yf2685-beep/embodied-world-model-navigation/tree/results/feature-loss-2026-11-13/nav/results/sim}{initial seven-scene evaluation} compared B1, base, and random policies. Its latent trigger was scored separately. The later audit in Section~\ref{sec:xysc-stop-audit} ends the trajectory at that trigger.
 
-Our November 13 study used a separate calibrated Habitat setup and continuous-action CEM-MPC. At each observation it searched three-step sequences with 300 samples and 30 elites over three iterations, scored terminal latents with cosine distance, executed the first action and replanned. The seven validation scenes contained 140 tasks per initial geodesic distance bin and 420 tasks per policy and seed. The simulator scored arrival at geodesic distance below 0.5 m. A separate latent threshold, fitted in a training scene, supplied the separately scored first-trigger stopping decision. Table~\ref{tab:sevenmpc} shows that the B1 arm reached more frequently at every distance bin than the base arm. In the 1--2 m bin, B1 reached 57.9\% but stopped correctly in 24.8\% of episodes. As starting distances increased, both rates fell. The short-range finite-library experiments in the main report use their own scenes, motion primitives and Euclidean success radii.
+CEM searches a three-step horizon with 300 samples, 30 elites, three iterations, and cosine latent goal cost. The executor replans after the first turn--straight--turn command. The audit retains this search and sets the decision budget to $\lceil 2d_0/0.294\rceil+10$, where $d_0$ is starting geodesic distance in meters. Table~\ref{tab:sevenmpc} reports arrival within 0.50 m geodesic distance on 140 tasks per bin per policy and seed.
 
 \begin{table}[!htbp]
 \centering
@@ -87,148 +88,54 @@ Shortest-distance candidate & 1.409 & 1.409\\
 \end{table}
 
 \FloatBarrier
-\subsection{Closed-loop budget and goal score}
+\subsection{Additional controller ablations}
 
-The earlier two-step planner was evaluated on 100 filtered starts and goals per scene with three seeds per objective, a 20-move budget and simulator-distance stopping at 0.12 m. A single random action trajectory per task was shared by the model arms. Table~\ref{tab:budget} records mean reach and final range from the original MSE-scored runs and the paired change when the goal score was replaced by cosine distance. The two-step training arm reached more often in JF and less often in jtcx. Cosine changes were small with intervals spanning zero in all four comparisons. The 20-task pilot overlaps the 100-task runs and is not counted as an independent replication.
+Table~\ref{tab:additional-ablations} summarizes exploratory alternatives. The closed-loop and near-goal branch studies use simulator-distance stopping or triggering where indicated. The visual stop studies replay the same paths so the differences reflect the decision to stop. The \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/542c0a6b71198ace506ca4203fb5e87602a33263/report}{archived report source} retains the full tables and uncertainty estimates.
 
 \begin{table}[!htbp]
 \centering
-\caption{Two-step closed-loop planner on 100 matched tasks per scene. Seed counts give the number of arrivals for each training seed. The final column reports cosine minus MSE scoring in 0.12 m arrival percentage points, with paired task-bootstrap 95\% intervals.}
-\label{tab:budget}
-\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xcccc}
+\singlespacing
+\caption{Supplementary ablations. JF and jtcx are development validation scenes. Each row describes a separate comparison.}
+\label{tab:additional-ablations}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.20\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}X}
 \toprule
-Scene & Objective & \shortstack{Seed\\counts} & \shortstack{Mean\\arrival} & \shortstack{Final\\(m)} & \shortstack{$\Delta$ arrival (pp)\\{[95\% CI]}}\\
+Intervention & Evaluation & Finding\\
 \midrule
-JF & Ordinary B1 & 18/22/23 & 21.0\% & 1.544 & -0.3 [-4.3, +4.0]\\
-JF & Two-step B1 & 26/22/26 & 24.7\% & 1.557 & -2.0 [-6.0, +1.7]\\
-jtcx & Ordinary B1 & 34/24/28 & 28.7\% & 1.414 & -2.0 [-6.3, +2.0]\\
-jtcx & Two-step B1 & 24/33/23 & 26.7\% & 1.535 & -0.7 [-4.7, +3.3]\\
+Cosine goal cost & 100 matched closed-loop tasks per scene, simulator STOP & The four paired changes in 12 cm arrival were near zero with intervals spanning zero.\\
+Intermediate image goal & 20 fixed starts per scene with a simulator-supplied subgoal & Selected endpoints moved 1.48 cm and 1.75 cm closer on average. Both paired intervals included zero.\\
+Learned distance head & 2,000 image pairs from seven validation scenes & The MLP had higher MAE than calibrated latent MSE (0.790 vs.~0.753 m) and lower within-anchor rank correlation (0.592 vs.~0.671).\\
+Direct endpoint head & 40 matched closed-loop tasks per scene, simulator STOP & Compared with the matched autoregressive head, the direct head increased arrival in JF and decreased it in jtcx. Both paired intervals spanned zero.\\
+Learned ranking and fine motion & 40 full routes per scene and separate paired near-goal branches & Arrival estimates fell with the learned ranker. Fixed short motions reached more often than the learned fine-motion head in both near-goal samples.\\
+Short strides for feature policies & Paired branches at simulator-triggered 0.50 m entry & The DINOv2 baseline improved by 7.8 points in JF. Other intervals included zero. The effect is conditional on reaching the branch point.\\
+Learned and geometric RGB STOP & The same 100 motion traces per scene & The learned RGB STOP head issued 43 false stops on 200 traces. RGB-only displacement and geometry methods had at most eight correct stops per scene per method.\\
+ORB fallback for RGB-D & Pose recovery on frames without an accepted SIFT pose & It accepted 15 additional estimates across both scenes. None was within the true 12 cm radius, and no first-STOP result changed.\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The random trajectories reached in 8 of 100 tasks in JF and 9 of 100 in jtcx, with mean final ranges of 1.892 m and 1.919 m. In the same model runs, 0.5 m arrival ranged from 60.7\% to 68.7\%, compared with 21.0\% to 28.7\% at 0.12 m. This difference explains why inspecting routes qualitatively or changing the arrival threshold can change the impression of performance.
+\FloatBarrier
+\subsection{Per-scene stride results}
 
-Candidate ranking was also measured from fixed initial observations. The selected endpoint is measured after trying the full candidate in Habitat. In the earlier 100-start comparison, using cosine in place of latent MSE reduced selected H4 endpoint distance by 2.46 cm in JF and increased it by 0.24 cm in jtcx, averaged over six checkpoints. A separate 20-start test used an intermediate image sampled from the goal-generating path. With B1 and a fixed two-step candidate library, the intermediate target changed mean final-goal endpoint distance by $-1.48$ cm in JF and $-1.75$ cm in jtcx. Both paired 95\% intervals included zero. The intermediate image was supplied by the simulator, so this study measures a scoring intervention at a fixed state.
-
-To test whether a learned goal score could recover physical distances, an MLP was fit on 7,500 recorded image pairs and evaluated on 2,000 pairs from seven validation scenes, using one frozen encoder. All pairs are within the same recorded trajectory. Table~\ref{tab:distances} includes both pooled and within-anchor rank correlation. On these previously inspected validation scenes a linear calibration of latent MSE gave lower absolute error and higher within-anchor rank correlation than the selected MLP. This was an offline test of Euclidean distance, with no controller retraining.
+Table~\ref{tab:stride2} records each scene separately. In table order, the image-triggered minus original correct-stop changes were $+7$, $+6$, $+5$, and $+2$ percentage points. Relative to always-short execution, the changes were $-1$, $0$, $+3$, and $+3$ points. All four per-scene intervals for the latter comparison include zero.
 
 \begin{table}[!htbp]
 \centering
-\caption{Offline goal-distance evaluation. The cosine score was used for ranking and the constant training mean yields no rank correlation.}
-\label{tab:distances}
+\caption{Correct / false first STOP counts. Each scene has 100 paired tasks. The denominator is environmental tasks, not independently trained navigation models.}
+\label{tab:stride2}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccc}
 \toprule
-Score & MAE (m) & Pooled rank & Within-anchor rank\\
+Scene & Original & Always-short & Image-triggered\\
 \midrule
-Learned distance MLP & 0.790 & 0.428 & 0.592\\
-Calibrated latent MSE & 0.753 & 0.465 & 0.671\\
-Training mean & 0.820 & -- & --\\
-Cosine distance & -- & 0.429 & 0.629\\
+JF19kD82Mey & 16 / 0 & 24 / 0 & 23 / 0\\
+jtcxE69GiFV & 16 / 4 & 22 / 1 & 22 / 4\\
+Z6MFQCViBuw & 9 / 0 & 11 / 0 & 14 / 0\\
+sKLMLpTHeUy & 23 / 0 & 22 / 1 & 25 / 1\\
+Total (400) & 64 / 4 & 79 / 2 & 84 / 5\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\FloatBarrier
-\subsection{Terminal prediction and supervised controller heads}
-
-The privileged endpoint-image diagnostic motivated a direct four-step predictor. To compare direct and autoregressive fitted heads, we held the encoder, candidate library and goal MSE fixed, matched MLP initialization, and trained on the same 20,000 seven-frame windows for 15 epochs using terminal supervision. The original LeWM predictor is retained as a reference with its own training history. Mean four-step normalized MSE was 0.399 for the original model, 0.503 for the fitted autoregressive head and 0.500 for the direct head. Table~\ref{tab:terminalheads} gives the corresponding planning measurements. The direct head's change relative to the fitted autoregressive head in 0.12 m arrival had paired intervals spanning zero in both scenes.
-
-\begin{table}[!htbp]
-\centering
-\caption{Endpoint heads on 40 shared tasks per scene across three frozen encoders. The endpoint column uses the physical distance at the selected four-step candidate on the first decision. Arrival uses the closed-loop trace and simulator-distance stopping.}
-\label{tab:terminalheads}
-\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xccc}
-\toprule
-Scene & Endpoint predictor & Selected (m) & 0.12 m & 0.50 m\\
-\midrule
-JF & Original LeWM & 0.716 & 20.8\% & 61.7\%\\
-JF & Fitted autoregressive & 0.735 & 10.8\% & 55.0\%\\
-JF & Fitted direct & 0.755 & 15.0\% & 41.7\%\\
-jtcx & Original LeWM & 0.662 & 21.7\% & 62.5\%\\
-jtcx & Fitted autoregressive & 0.676 & 15.0\% & 63.3\%\\
-jtcx & Fitted direct & 0.701 & 12.5\% & 53.3\%\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\begin{table}[!htbp]
-\centering
-\caption{Separate learned ranking and near-goal motion tests. The last column uses the ranker on the full route and the learned precision head in the near-goal branch. Rates are averaged over three head seeds.}
-\label{tab:learnedcontroller}
-\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xcccc}
-\toprule
-Scene & Evaluation & Tasks & Original & Short & Learned\\
-\midrule
-JF & Full route & 40 & 22.5\% & -- & 14.2\%\\
-JF & Near-goal branch & 25 & 36.0\% & 52.0\% & 37.3\%\\
-jtcx & Full route & 40 & 17.5\% & -- & 8.3\%\\
-jtcx & Near-goal branch & 22 & 31.8\% & 59.1\% & 47.0\%\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-The added candidate ranker supervised action sequences on outcomes collected in two training scenes. Its estimated arrival gain relative to the original planner was negative in both 40-task comparisons, with paired intervals crossing zero. The separate near-goal test restored the same first state between 12 and 50 cm and compared fixed short motion with learned fine motion. The fixed short branch reached at 52.0\% and 59.1\% versus 36.0\% and 31.8\% under original motion in JF and jtcx, respectively. The trigger in this diagnostic was the simulator's true distance. The learned branch's first-stop false-positive rates were 72.0\% and 84.8\%, respectively. These results motivated evaluating a visual stride trigger separately from the stop decision.
-
-\begin{table}[!htbp]
-\centering
-\caption{Separate near-goal stride replay for the two DINOv2-based action policies. Counts are eligible task--seed pairs with a remaining decision at first entry into 0.50 m. The same saved state starts either branch.}
-\label{tab:dinostride}
-\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xcccc}
-\toprule
-Scene & Action policy & Eligible & Original & Short & \shortstack{Change (pp)\\{[95\% CI]}}\\
-\midrule
-JF & DINOv2 & 64 & 2 & 7 & +7.8 [+1.8, +15.2]\\
-JF & DINOv2 + LeWM & 53 & 9 & 9 & +0.0 [-5.3, +5.5]\\
-jtcx & DINOv2 & 67 & 12 & 15 & +4.5 [-2.4, +13.0]\\
-jtcx & DINOv2 + LeWM & 68 & 17 & 19 & +2.9 [-2.6, +8.8]\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-Table~\ref{tab:dinostride} shows that step size also mattered in one DINOv2 baseline comparison. The measured gain with that handoff is conditional on reaching a state close enough for the simulator to trigger the branch. The original closed-loop feature-augmentation result in Table~\ref{tab:fusion} remains the comparison of the two learned action policies.
-
-\FloatBarrier
-\subsection{Stopping with RGB and depth}
-
-The geometry study compared stop cues on identical image-triggered full motion traces. The learned visual STOP head was fit in two training scenes using 5,184 frames and thresholds chosen on 48 held-back development routes. The development false-stop budget did not transfer to JF or jtcx. The RGB-only displacement and geometry heads captured some arrivals, but at most eight correct stops in either scene per method. The 12 cm RGB-D rule recognized 45 of the 56 truly reachable routes, with four false stops across 200 tasks. RGB-D uses the current aligned depth and current/goal RGB, and the simulator position supplies the evaluation label.
-
-\begin{table}[!htbp]
-\centering
-\caption{Correct / false / no STOP on the same 100 motion traces in each scene. The true goal radius is 12 cm throughout. The 8.93 cm value is an estimated-range trigger calibrated on training scenes.}
-\label{tab:stopcomplete}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xcc}
-\toprule
-Stop signal & JF & jtcx\\
-\midrule
-Latent threshold & 1 / 0 / 99 & 6 / 0 / 94\\
-Learned RGB STOP & 0 / 17 / 83 & 7 / 26 / 67\\
-SIFT pixel displacement & 6 / 2 / 92 & 7 / 3 / 90\\
-ORB pixel displacement & 5 / 5 / 90 & 7 / 6 / 87\\
-Single-frame RGB geometry head & 3 / 5 / 92 & 6 / 0 / 94\\
-Three-frame RGB geometry head & 5 / 5 / 90 & 8 / 0 / 92\\
-SIFT RGB-D PnP at 12 cm & 23 / 0 / 77 & 22 / 4 / 74\\
-SIFT RGB-D PnP at 8.93 cm & 20 / 0 / 80 & 19 / 1 / 80\\
-Simulator distance & 24 / 0 / 76 & 32 / 0 / 68\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\begin{table}[!htbp]
-\centering
-\caption{ORB PnP fallback on frames without an accepted SIFT pose. The trial used the same depth and pose acceptance criteria. In-radius estimates refer to the true 12 cm arrival radius. The final two columns list task IDs whose first-STOP outcome changed; a dash denotes an empty list.}
-\label{tab:orbfallback}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xccccc}
-\toprule
-Scene & Attempts & Accepted & In radius & \shortstack{Recovered\\task IDs} & \shortstack{New false\\task IDs}\\
-\midrule
-JF & 169 & 11 & 0 & --- & ---\\
-jtcx & 88 & 4 & 0 & --- & ---\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-The ORB fallback produced new pose estimates outside the success radius. Table~\ref{tab:orbfallback} shows why none changed a task's eventual STOP status. Figure~\ref{fig:closestdistribution} reports the full distribution of each policy's closest approach across all four scenes. It describes access to the goal region given the 20-move trace; the actual first-STOP outcomes appear in Table~\ref{tab:stride2}.
+Figure~\ref{fig:closestdistribution} shows the distribution of minimum distance on the full diagnostic traces. Figure~\ref{fig:posemissing} shows one route that entered the success radius without an accepted in-radius pose estimate.
 
 \begin{figure}[!htbp]
 \centering
@@ -237,8 +144,6 @@ The ORB fallback produced new pose estimates outside the success radius. Table~\
 \label{fig:closestdistribution}
 \end{figure}
 
-In Figure~\ref{fig:posemissing}, the robot passes within 0.2 cm of the target position. The RGB-D matcher returns no accepted pose inside the goal radius. The motion trace therefore contains a valid stopping opportunity that the autonomous controller misses.
-
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.98\linewidth]{capstone_pose_missing_replay.png}
@@ -246,36 +151,4 @@ In Figure~\ref{fig:posemissing}, the robot passes within 0.2 cm of the target po
 \label{fig:posemissing}
 \end{figure}
 
-\clearpage
-\subsection{Evaluation sample sizes}
-
-\begin{table}[!htbp]
-\centering
-\caption{Sample sizes for the archived experiments. Some studies reuse trajectories, and each row reports the sampling unit for its own protocol.}
-\label{tab:runindex}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.43\linewidth}}
-\toprule
-Study & Evaluation size and unit\\
-\midrule
-Matched raw losses and checkpoint audit & 6 runs; 1,024 windows\\
-Two-step closed-loop score & 100 tasks/scene; 2 scenes\\
-Fixed-state goal score and subgoal & 100 and 20 starts/scene\\
-Offline distance score & 2,000 image pairs; 7 scenes\\
-XYSC actual-stop audit & 420 starts; 1,260 model evaluations per mode\\
-XYSC threshold pilot & 60 starts; 180 model evaluations per threshold\\
-Direct feature augmentation & 40 tasks/scene; 2 scenes\\
-Feature-policy short-stride replay & 40 tasks/scene before filtering\\
-Matched four-step training and scoring & 9 models; 40 tasks/scene\\
-Simulator endpoint diagnostics & 40 tasks/scene; 2 scenes\\
-Direct terminal heads & 40 tasks/scene; 2 scenes\\
-Learned rank and precision & 40 tasks/scene before filtering\\
-Learned and geometric STOP cues & 100 traces/scene; 2 scenes\\
-ORB fallback & 100 traces/scene; 2 scenes\\
-Final matched RGB-D and stride runs & 100 tasks/scene; 4 scenes\\
-RGB replay for illustration & Selected archived routes\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-The original project records document the \href{https://github.com/fanxinyusarah/lewm-navigation-capstone/tree/de70f936b05747cfb385649810633917f47006b3/yf/results}{action-representation sweep}, the \href{https://github.com/yf2685-beep/embodied-world-model-navigation/tree/results/feature-loss-2026-11-13/nav/results/sim}{November 13 simulator experiments}, and the \href{https://github.com/yf2685-beep/embodied-world-model-navigation/blob/results/feature-loss-2026-11-13/nav/results/stage6/stage6_epochs.md}{XYSC per-epoch diagnostics}. The archived traces connect the plots to the underlying measurements and the qualitative examples to their original tasks. The final matched RGB-D replication and its always-short control completed on 29 November 2026. The report replays on 2 December regenerated observations along archived tasks and verified their starting history, goal image, positions and realized actions.
 \FloatBarrier
